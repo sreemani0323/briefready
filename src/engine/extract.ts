@@ -152,7 +152,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
 
   // Pages
   const pageList = `${lex.PAGE_NAME}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*|\\s*/\\s*)${lex.PAGE_NAME})`;
-  each(`(?:pages?\\s*(?::|like|such as|are|-)\\s*${pageList}*|${pageList}*\\s+pages?|${pageList}{2,}(?:\\s+pages?)?)`, (s) => {
+  each(`(?:pages?\\s*(?::|like|such as|are|-)\\s*${pageList}*|${pageList}{2,}(?:\\s+pages?)?|${pageList}*\\s+pages?)`, (s) => {
     const clause = clauseAt(s.start);
     if (taken(s)) return;
     if (clause.mood === "negated" && s.start >= clause.negatedFrom) return;
@@ -184,6 +184,12 @@ export function extract(message: Message): Omit<Point, "id">[] {
     else add("deliverable", s);
   });
   keepMostSpecificDeliverables(found, text);
+  // "Our current website is slow. Please redesign it."
+  if (!found.some((f) => f.kind === "deliverable")) {
+    each("(?:re-?design|revamp|rebuild|refresh) (?:it|this|everything|the (?:whole|entire) thing)", (s) => {
+      if (clauseAt(s.start).mood !== "negated" && !taken(s, "deliverable")) add("deliverable", s);
+    });
+  }
 
   // Features the client describes in a sentence: "People should be able to see the menu"
   each(
@@ -193,7 +199,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
       const body = /(?:\S+\s+)?be able to\s+|\b(?:can|should|must|(?:need|want) to)\s+/i.exec(quote)!;
       if (/^(?:we|i)\s+(?!\S+ (?:to )?be able to)/i.test(quote)) return;
       let end = s.end;
-      const stop = /\s+(?:but|although|maybe|by \d|(?<!\b(?:minutes?|hours?|days?|nights?|evening|morning|weeks?)\s+)before|asap|please|thanks)\b/i.exec(quote.slice(body.index + body[0].length));
+      const stop = /\s+(?:but|although|maybe|by \d|(?<!\b(?:minutes?|hours?|days?|nights?|evening|morning|weeks?)\s+)before(?!\s+\d{1,2}(?:[:.]\d\d)?\s*[ap]\.?m)|asap|please|thanks)\b/i.exec(quote.slice(body.index + body[0].length));
       if (stop) end = s.start + body.index + body[0].length + stop.index;
       const span = trimSpan(text, { start: s.start + body.index + body[0].length, end });
       const clause = clauseAt(s.start);
@@ -214,9 +220,11 @@ export function extract(message: Message): Omit<Point, "id">[] {
 
   // Features named directly, and the ones ruled out
   const excluded = new Map<Clause, Span>();
+  const lacks = (c: Clause) => lex.LACKS.test(text.slice(c.start, c.end));
   each(lex.FEATURES.join("|"), (s) => {
     if (taken(s, "page", "deliverable", "feature", "content", "done")) return;
     const clause = clauseAt(s.start);
+    if (lacks(clause)) return;
     if (clause.mood === "negated" && s.start >= clause.negatedFrom) {
       const from = excluded.get(clause);
       excluded.set(clause, { start: from?.start ?? Math.min(clause.negatedFrom, s.start), end: s.end });
@@ -224,7 +232,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
   });
   each(lex.NEGATED_ONLY, (s) => {
     const clause = clauseAt(s.start);
-    if (clause.mood !== "negated" || s.start < clause.negatedFrom || taken(s, "feature")) return;
+    if (clause.mood !== "negated" || s.start < clause.negatedFrom || lacks(clause) || taken(s, "feature")) return;
     const from = excluded.get(clause);
     excluded.set(clause, { start: from?.start ?? Math.min(clause.negatedFrom, s.start), end: Math.max(from?.end ?? 0, s.end) });
   });
@@ -238,8 +246,9 @@ export function extract(message: Message): Omit<Point, "id">[] {
   // Dates. "We'll send the text by Friday" is about the text, not the project.
   const aboutSupply = (s: Span) =>
     taken(s, "content") || /\b(?:send|provide|share|give|supply|email|upload)\b/i.test(text.slice(clauseAt(s.start).start, s.start));
+  const aboutTalking = (s: Span) => lex.TALKING.test(text.slice(clauseAt(s.start).start, s.start));
   each(EXACT_DATE, (s) => {
-    if (taken(s, "page") || aboutSupply(s)) return;
+    if (taken(s, "page") || aboutSupply(s) || aboutTalking(s)) return;
     const c = clauseAt(s.start);
     // "before the new branch opens on 5 Feb" means before that date, so quote all of it.
     const lead = /\b(?:before|by|until|no later than)\b[^,]*$/i.exec(text.slice(c.start, s.start));
@@ -252,11 +261,16 @@ export function extract(message: Message): Omit<Point, "id">[] {
     add("deadline", s, a <= 12 && b <= 12 && a !== b ? { status: "unclear", reason: "ambiguous" } : {});
   });
   each(RELATIVE_DATE, (s) => {
-    if (taken(s, "deadline") || aboutSupply(s)) return;
+    if (taken(s, "deadline") || aboutSupply(s) || aboutTalking(s)) return;
     const c = clauseAt(s.start);
     if (/^on\b/i.test(text.slice(s.start, s.end)) && !FINISH_CUE.test(text.slice(c.start, s.start))) return;
     add("deadline", s, { status: "unclear", reason: "relative" });
   });
+
+  // Once the finish date is known, asking about every other date only adds noise.
+  if (found.some((f) => f.kind === "deadline" && f.status === "confirmed")) {
+    for (let i = found.length - 1; i >= 0; i--) if (found[i].kind === "deadline" && found[i].reason === "mentioned") found.splice(i, 1);
+  }
 
   // Budget, technology, languages, domain
   each(`(?:budget[^,.;!?\\d₹$€£\\n]{0,20})?(?:(?:under|max(?:imum)?|up ?to|around|about|less than)\\s+)?${MONEY}(?:\\s*(?:-|–|to)\\s*${MONEY})?`, (s) => {
@@ -271,6 +285,9 @@ export function extract(message: Message): Omit<Point, "id">[] {
   });
   each(`in (?:both )?${LANGUAGE}(?:(?:,| and| &|, and) ${LANGUAGE})*`, (s) => add("constraint", s));
   each("(?:we|i)(?: already)? have (?:an? |the |our |my )?(?:domain|hosting)(?: name)?(?: and (?:domain|hosting))?", (s) => add("constraint", s));
+  each("(?:we|i) (?:don['’]?t|do not) have (?:\\p{L}+ ){0,3}?(?:domain|hosting)\\b[^,.;!?\\n]*", (s) => {
+    if (!taken(s)) found.push({ kind: "constraint", status: "confirmed", ...s });
+  });
 
   each("(?:(?:around|about|approximately|roughly|over|up to) )?\\d[\\d,]*\\+? (?:products?|items?|users?|customers|members|locations|branches|languages|listings|images|photos)", (s) => {
     if (!taken(s)) add("constraint", s);
@@ -280,7 +297,10 @@ export function extract(message: Message): Omit<Point, "id">[] {
   });
 
   // Style the client pinned down, then every vague word
-  each(`${COLOUR}(?:(?:,| and| &) ${COLOUR})*(?: colou?rs?| theme)`, (s) => add("style", s));
+  each(`(?:colou?rs?(?: should be| are|:)? )?${COLOUR}(?:(?:,| and| &) ${COLOUR})*(?: colou?rs?| theme)?`, (s) => {
+    // "Gold" alone may be a name. It needs the word "colour" or "theme" beside it.
+    if (/colou?r|theme/i.test(text.slice(s.start, s.end)) && !taken(s, "style")) add("style", s);
+  });
   each("(?:like|similar to) (?:the )?[A-Z][\\p{L}\\d.]+(?:['’]s)?(?: (?:website|site|app))?", (s, m) => {
     const name = /(?:like|similar to) (?:the )?(\S)/i.exec(m[0])?.[1] ?? "";
     if (/[A-Z]/.test(name) && !taken(s)) add("style", s, { status: "unclear", reason: "vague" });
@@ -289,7 +309,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
     const like = s.start + text.slice(s.start, s.end).search(/\b(?:like|similar to) /i);
     if (!taken({ start: like, end: s.end }, "style")) add("style", { start: like, end: s.end }, { status: "unclear", reason: "vague" });
   });
-  each("something (?:(?:really|very|quite|bit|a|more) )*(?!(?:like|that|to|for|else|which|similar|where|we|i|they|people|customers|with|on|in|by)\\b)\\p{L}+(?:(?:, | and | & |, and )\\p{L}+)?", (s) => {
+  each("something (?:(?:really|very|quite|bit|a|more) )*(?!(?:like|that|to|for|else|which|similar|where|we|i|they|people|customers|with|on|in|by)\\b)\\p{L}+(?:(?:, | and | & |, and )(?!(?:not|no|nothing|but|with|for|that)\\b)\\p{L}+)?", (s) => {
     const from = s.start + /^something\s+/i.exec(text.slice(s.start, s.end))![0].length;
     if (!taken({ start: from, end: s.end })) add("style", { start: from, end: s.end }, { status: "unclear", reason: "vague" });
   });
@@ -328,7 +348,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
 function keepMostSpecificDeliverables(found: Found[], text: string) {
   const family = (f: Found) => {
     const t = text.slice(f.start, f.end).toLowerCase();
-    return /logo|brochure|poster|flyer|banner/.exec(t)?.[0] ?? (/\bapps?\b/.test(t) && !/web/.test(t) ? "app" : "web");
+    return /logo|brochure|posts?\b|creatives|poster|flyer|banner/.exec(t)?.[0] ?? (/\bapps?\b/.test(t) && !/web/.test(t) ? "app" : "web");
   };
   const best = new Map<string, Found>();
   for (const f of found.filter((f) => f.kind === "deliverable")) {

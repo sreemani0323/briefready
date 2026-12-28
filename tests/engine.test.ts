@@ -194,3 +194,32 @@ it("keeps the timing of a feature, but not the project's deadline", () => {
   expect(quotes(review("They should get a reminder on WhatsApp the day before a test."), "confirmed", "feature")).toEqual(["get a reminder on WhatsApp the day before a test"]);
   expect(quotes(review("People should be able to book a table before 5 March."), "confirmed", "feature")).toEqual(["book a table"]);
 });
+
+describe("everyday messages", () => {
+  it("reads a redesign request", () => {
+    const brief = review(
+      "Our current website is very slow and looks old. Please redesign it. Keep the same pages but add a careers page and WhatsApp chat button. We don't have hosting login, old developer is not responding. Let's discuss on call tomorrow.",
+    );
+    expect(quotes(brief, "confirmed", "deliverable")).toEqual(["redesign it"]);
+    expect(quotes(brief, "confirmed", "constraint")).toEqual(["We don't have hosting login"]);
+    expect(brief.points.filter((p) => p.kind === "exclusion" || p.kind === "deadline")).toEqual([]);
+  });
+  it("reads a logo and social posts request", () => {
+    const brief = review("I want logo and instagram posts for my boutique. Something classy, not too girly. Colours maroon and gold.");
+    expect(quotes(brief, "confirmed", "deliverable")).toEqual(["logo", "instagram posts for my boutique"]);
+    expect(quotes(brief, "confirmed", "style")).toEqual(["Colours maroon and gold"]);
+    expect(quotes(brief, "unclear", "style")).toEqual(["classy"]);
+  });
+  it("reads a formal event request", () => {
+    const brief = review(
+      "We are organising our fest on 14 and 15 February 2027 and require an event website. It should have a home page, schedule, speakers and a registration form. Kindly complete it by 25 January.",
+    );
+    expect(quotes(brief, "confirmed", "page")).toEqual(["home page, schedule, speakers"]);
+    expect(brief.points.filter((p) => p.kind === "deadline").map((p) => p.receipts[0].quote)).toEqual(["by 25 January"]);
+  });
+  it("keeps a time of day with its feature, and still hears a real refusal", () => {
+    expect(quotes(review("customer can see todays menu and order before 10am"), "confirmed", "feature")).toEqual(["see todays menu and order before 10am"]);
+    expect(quotes(review("Need a website. We don't want login. It should not have ads."), "confirmed", "exclusion")).toEqual(["don't want login", "not have ads"]);
+    expect(quotes(review("Need a site with a gold membership page"), "confirmed", "style")).toEqual([]);
+  });
+});

@@ -55,7 +55,7 @@ export const VAGUE: { kind: Kind; pattern: string }[] = [
 export const VAGUE_JOIN = /^\s*(?:,|and|&|but|,\s*and|\/)\s*$/i;
 
 export const FEATURES: string[] = [
-  "(?:contact|enquiry|inquiry|feedback|quote|registration|order|application) forms?",
+  "(?:contact|enquiry|inquiry|feedback|quote|registration|order|application|booking|sign[- ]?up) forms?",
   "(?:order )?(?:enquiries|inquiries)",
   "online (?:orders?|ordering)|order(?:ing)? online",
   "(?:online|card|upi) payments?|payment gateway|(?:accept|take) payments?|pay online|checkout",
@@ -87,16 +87,23 @@ export const FEATURES: string[] = [
   "animations?",
 ];
 
+/** "We don't have hosting login" says what the client lacks, not what they want left out. */
+export const LACKS =
+  /\b(?:we|i|he|she|they)\s+(?:currently\s+|still\s+)?(?:(?:do|does)(?:n['’]?t|\s+not)\s+(?:currently\s+)?have(?!\s+to\b)|(?:have|has)\s+no)\b/i;
+
+/** "Let's discuss on call tomorrow" is about talking, not about the deadline. */
+export const TALKING = /\b(?:discuss|talk|meet(?:ing)?|speak|connect|call (?:me|you|us)|(?:on|over) (?:a |the )?(?:quick )?(?:call|phone)|(?:have|do|schedule) a (?:quick )?call)\b/i;
+
 /** Bare words that count as a feature only when the client rules them out: "no payment". */
 export const NEGATED_ONLY = "payments?|accounts?|video|music|ads|pop[- ]?ups?|chat|shop|e-?commerce";
 
 export const DELIVERABLE_PREFIX =
   "(?:e-?commerce|online|business|company|portfolio|personal|wedding|restaurant|booking|corporate|one[- ]page|single[- ]page|web|mobile|android|ios|iphone|delivery|school|college|event|wordpress|shopify|static|marketing)";
 export const DELIVERABLE_NOUN =
-  "(?:web ?sites?|web[- ]?pages?|site|web ?app(?:lication)?s?|apps?|landing page|dashboard|portal|platform|logo|marketplace|brochure|poster|flyer|banner|(?:online|web|e-?commerce) ?(?:store|shop))";
+  "(?:web ?sites?|web[- ]?pages?|site|web ?app(?:lication)?s?|apps?|landing page|dashboard|portal|platform|logo|marketplace|brochure|poster|flyer|banner|(?:online|web|e-?commerce) ?(?:store|shop)|(?:instagram|facebook|linkedin|social media) (?:posts?|creatives|banners?))";
 
 export const PAGE_NAME =
-  "(?:home ?page|home|about(?: us)?|contact(?: us)?|services?|menu|products?|gallery|portfolio|blog|faqs?|pricing|prices|team|testimonials|reviews|locations?|events?|careers|shop|projects|bookings?)";
+  "(?:home ?page|home|about(?: us)?|contact(?: us)?|services?|menu|products?|gallery|portfolio|blog|faqs?|pricing|prices|team|testimonials|reviews|locations?|events?|schedule|speakers|agenda|sponsors|careers|shop|projects|bookings?)";
 
 export const CONTENT_NOUN =
   /\b(?:photos?|photographs?|pictures?|images?|pics?|content|texts?|copy|words|wording|logos?|videos?|menu|materials?|details|descriptions?|brochure|files|info(?:rmation)?|data|everything|articles?)\b/i;

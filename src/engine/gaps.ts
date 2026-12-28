@@ -35,7 +35,7 @@ export function requiredKinds(brief: Work): Kind[] {
     .filter((p) => p.kind === "deliverable" && p.status !== "added")
     .map((p) => p.text)
     .join(" ");
-  const web = /web|site|landing|store|shop|portal|platform|marketplace|page/i.test(what);
+  const web = /re-?design|revamp|rebuild|web|site|landing|store|shop|portal|platform|marketplace|page/i.test(what);
   const list = !what || web ? WEB : /\bapps?\b|dashboard/i.test(what) ? APP : OTHER;
   return list.filter((k) => !brief.dismissed.includes(k));
 }
