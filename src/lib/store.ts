@@ -30,6 +30,12 @@ export function saveBrief(brief: Brief | null) {
   listeners.forEach((l) => l());
 }
 
+/** Changes the brief as it is now, for work that finishes later. */
+export function updateBrief(change: (b: Brief) => Brief) {
+  const brief = read();
+  if (brief) saveBrief(change(brief));
+}
+
 /** undefined while the page is loading, null when no brief is open. */
 export function useBrief(): Brief | null | undefined {
   return useSyncExternalStore(

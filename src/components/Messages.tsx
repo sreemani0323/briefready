@@ -17,9 +17,10 @@ export function Messages({ brief, active, onPick }: { brief: Brief; active: stri
 }
 
 function highlight(message: Message, brief: Brief, active: string | null, onPick: (id: string) => void) {
-  const marks = brief.points.flatMap((p) =>
-    p.receipts.filter((r) => r.messageId === message.id).map((r) => ({ id: p.id, status: p.status, start: r.start, end: r.end })),
-  );
+  const marks = [
+    ...brief.points.flatMap((p) => p.receipts.map((r) => ({ ...r, id: p.id, status: p.status as string }))),
+    ...(brief.suggestions ?? []).map((s) => ({ ...s.receipt, id: s.id, status: "suggested" })),
+  ].filter((m) => m.messageId === message.id);
   const cuts = [...new Set([0, message.text.length, ...marks.flatMap((m) => [m.start, m.end])])].sort((a, b) => a - b);
   return cuts.slice(0, -1).map((start, i) => {
     const end = cuts[i + 1];

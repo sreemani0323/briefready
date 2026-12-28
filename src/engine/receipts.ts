@@ -5,7 +5,7 @@ import { trimSpan } from "./text";
 /**
  * The receipt check: "No receipt, no confirm."
  *
- * Every route to a Confirmed point goes through canConfirm(). It does not matter
+ * Every route to a Confirmed point goes through whyNotConfirmed(). It does not matter
  * whether the point came from the rules, a language model or the user.
  */
 

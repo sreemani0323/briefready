@@ -49,7 +49,7 @@ const LANGUAGE =
 const COLOUR =
   "(?:(?:dark|light|navy|sky) )?(?:red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|brown|gold|silver|teal|maroon|beige|navy|cream)";
 
-function readClauses(text: string): Clause[] {
+export function readClauses(text: string): Clause[] {
   const out: Clause[] = [];
   for (const sentence of sentences(text)) {
     const open = sentence.isQuestion && !lex.POLITE_REQUEST.test(text.slice(sentence.start, sentence.end));

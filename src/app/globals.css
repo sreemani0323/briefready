@@ -12,6 +12,8 @@
   --missing-bg: #fbe1e5;
   --added: #4f2aa0;
   --added-bg: #e9e1fb;
+  --suggested: #0a5078;
+  --suggested-bg: #d6eaf7;
   --bar: 3.5rem;
 }
 * { box-sizing: border-box; }
@@ -50,6 +52,10 @@ label input, label textarea { margin-top: 0.25rem; font-weight: 400; }
 .paste textarea { font-size: 1.125rem; }
 .examples { display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: center; margin: 1.5rem 0 0.5rem; }
 
+.ai-choice label { display: flex; align-items: center; gap: 0.5rem; }
+.ai-choice input { width: 1.125rem; height: 1.125rem; margin: 0; }
+.ai-choice .quiet { margin: 0.125rem 0 0 1.625rem; max-width: 34rem; }
+
 /* Top bar */
 .bar { position: sticky; top: 0; z-index: 2; background: var(--ink); color: #fff; }
 .bar-inner { max-width: 80rem; min-height: var(--bar); margin: 0 auto; padding: 0.375rem 1.25rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
@@ -69,6 +75,7 @@ mark { color: inherit; cursor: pointer; padding: 0.125rem 0; }
 mark.confirmed { background: var(--ok-bg); }
 mark.unclear { background: var(--unclear-bg); }
 mark.added { background: var(--added-bg); }
+mark.suggested { background: var(--suggested-bg); }
 mark.active { outline: 2px solid var(--ink); }
 
 .work { display: grid; gap: 2.5rem; min-width: 0; align-content: start; }
@@ -81,6 +88,9 @@ mark.active { outline: 2px solid var(--ink); }
 .unclear .tag { background: var(--unclear-bg); color: var(--unclear); }
 .missing .tag { background: var(--missing-bg); color: var(--missing); }
 .added .tag, .tag.added { background: var(--added-bg); color: var(--added); }
+.suggested .tag { background: var(--suggested-bg); color: var(--suggested); }
+.suggested .quote { color: var(--ink); font-size: 1.0625rem; }
+.ai-state { margin-top: 0.75rem; padding: 0.5rem 0.875rem; background: var(--suggested-bg); }
 .group ul { margin-top: 0.5rem; background: var(--paper); border-top: 2px solid var(--ink); }
 .row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
 .row.active { box-shadow: inset 4px 0 0 var(--ink); }

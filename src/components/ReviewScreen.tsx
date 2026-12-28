@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { Brief, Kind, Point } from "@/engine/types";
+import type { Brief, Kind, Point, Receipt } from "@/engine/types";
 import * as edit from "@/engine/brief";
 import { GAP_LABEL, KIND_LABEL, isReady, missingKinds, openKinds } from "@/engine/gaps";
 import { briefText, readiness } from "@/engine/format";
@@ -8,6 +8,7 @@ import { isOnlyVague, type Refusal } from "@/engine/receipts";
 import { BriefDocument } from "./BriefDocument";
 import { CopyButton } from "./CopyButton";
 import { EditableText } from "./EditableText";
+import { useSuggestions } from "@/lib/useSuggestions";
 import { Messages } from "./Messages";
 import { Questions } from "./Questions";
 
@@ -19,7 +20,16 @@ const REFUSAL: Record<Refusal, string> = {
   "beyond-quote": "This says more than the client did. Restore their words or add their answer.",
 };
 
-export function ReviewScreen({ brief, onChange }: { brief: Brief; onChange: (b: Brief | null) => void }) {
+export function ReviewScreen({
+  brief,
+  onChange,
+  onUpdate,
+}: {
+  brief: Brief;
+  onChange: (b: Brief | null) => void;
+  onUpdate: (change: (b: Brief) => Brief) => void;
+}) {
+  useSuggestions(brief, onUpdate);
   const [active, setActive] = useState<string | null>(null);
   const [form, setForm] = useState<OpenForm>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: Brief } | null>(null);
@@ -44,9 +54,9 @@ export function ReviewScreen({ brief, onChange }: { brief: Brief; onChange: (b: 
     setNotice(message ? { text: message, undo: undoable ? brief : undefined } : null);
   }
 
-  function show(point: Point) {
-    setActive(point.id);
-    document.querySelector(`[data-mark~="${point.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  function show(id: string) {
+    setActive(id);
+    document.querySelector(`[data-mark~="${id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 
   function reword(point: Point, text: string) {
@@ -74,12 +84,19 @@ export function ReviewScreen({ brief, onChange }: { brief: Brief; onChange: (b: 
       <AnswerForm brief={brief} label={GAP_LABEL[kind] ?? KIND_LABEL[kind]} onSave={saveAnswer} onCancel={() => setForm(null)} />
     ) : null;
 
-  const quote = (p: Point) =>
-    p.receipts.map((r) => (
-      <button key={`${r.messageId}:${r.start}`} type="button" className="quote" onClick={() => show(p)}>
-        Client: “{r.quote}”
-      </button>
-    ));
+  const receipt = (id: string, r: Receipt) => (
+    <button key={`${r.messageId}:${r.start}`} type="button" className="quote" onClick={() => show(id)}>
+      Client: “{r.quote}”
+    </button>
+  );
+  const quote = (p: Point) => p.receipts.map((r) => receipt(p.id, r));
+  const suggestions = brief.suggestions ?? [];
+
+  function accept(id: string) {
+    const next = edit.acceptSuggestion(brief, id);
+    const point = next.points.find((p) => p.id === id);
+    change(next, point?.status === "confirmed" ? "Added as confirmed." : "Added as unclear, with a question for the client.", true);
+  }
 
   const remove = (p: Point) => (
     <button type="button" onClick={() => change(edit.removePoint(brief, p.id), "Point removed.", true)} aria-label={`Remove ${p.text}`}>
@@ -127,6 +144,40 @@ export function ReviewScreen({ brief, onChange }: { brief: Brief; onChange: (b: 
         <div className="work">
           <section aria-labelledby="review-title">
             <h1 id="review-title">Review</h1>
+
+            <div aria-live="polite">
+              {brief.ai === "pending" && <p className="ai-state">Checking for more points with AI. You can start working now.</p>}
+              {brief.ai === "failed" && (
+                <p className="ai-state">
+                  The AI check did not work. The review below is complete without it.{" "}
+                  <button type="button" onClick={() => change(edit.retryHints(brief))}>
+                    Try again
+                  </button>
+                </p>
+              )}
+            </div>
+
+            {suggestions.length > 0 && (
+              <Group status="suggested" title="Suggested by AI" count={suggestions.length} hint="Not in the brief yet. Add the ones that are right.">
+                {suggestions.map((s) => (
+                  <Row key={s.id} kind={s.kind} active={active === s.id}>
+                    {receipt(s.id, s.receipt)}
+                    <div className="actions">
+                      <button type="button" className="strong" onClick={() => accept(s.id)} aria-label={`Add ${s.receipt.quote}`}>
+                        {s.reason ? "Add as unclear" : "Add as confirmed"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => change(edit.dismissSuggestion(brief, s.id), "Suggestion dismissed.", true)}
+                        aria-label={`Dismiss ${s.receipt.quote}`}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </Row>
+                ))}
+              </Group>
+            )}
 
             {confirmed.length > 0 && (
               <Group status="confirmed" title="Confirmed" count={confirmed.length} hint="The client said it. Select a quote to see where.">

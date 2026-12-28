@@ -2,6 +2,7 @@ import type { Brief, Kind, Message, Point, Reason } from "./types";
 import { extract } from "./extract";
 import { findReceipt, isOnlyVague, whyNotConfirmed, type Refusal } from "./receipts";
 import { HEDGE, ROUGH_NUMBER } from "./lexicon";
+import { fromSuggestion, toSuggestions, type Hint } from "./suggest";
 
 /** Every change a user can make to a brief. Each function returns a new brief. */
 
@@ -11,7 +12,7 @@ const touch = (brief: Brief, change: Partial<Brief>): Brief => ({ ...brief, ...c
 
 export const MAX_REQUEST_LENGTH = 8000;
 
-export function reviewRequest(text: string): Brief {
+export function reviewRequest(text: string, useAi = false): Brief {
   const message: Message = { id: newId(), from: "request", text };
   const points: Point[] = extract(message).map((p) => ({ ...p, id: newId() }));
   const deliverable = points.find((p) => p.kind === "deliverable");
@@ -24,9 +25,29 @@ export function reviewRequest(text: string): Brief {
     questionEdits: {},
     hiddenQuestions: [],
     notes: "",
+    ...(useAi && { ai: "pending" as const }),
     createdAt: now(),
     updatedAt: now(),
   };
+}
+
+/** Stores what the model noticed. The points in the brief do not change. */
+export function addHints(brief: Brief, hints: Hint[]): Brief {
+  return touch(brief, { ai: "done", suggestions: toSuggestions(brief, hints, newId) });
+}
+export const failHints = (brief: Brief): Brief => touch(brief, { ai: "failed" });
+export const retryHints = (brief: Brief): Brief => touch(brief, { ai: "pending" });
+
+const without = (brief: Brief, id: string) => (brief.suggestions ?? []).filter((s) => s.id !== id);
+
+/** The user agrees with a suggestion. Its status still comes from the receipt check. */
+export function acceptSuggestion(brief: Brief, id: string): Brief {
+  const suggestion = brief.suggestions?.find((s) => s.id === id);
+  const point = suggestion && fromSuggestion(suggestion, brief.messages);
+  return touch(brief, { suggestions: without(brief, id), points: point ? [...brief.points, point] : brief.points });
+}
+export function dismissSuggestion(brief: Brief, id: string): Brief {
+  return touch(brief, { suggestions: without(brief, id) });
 }
 
 const update = (brief: Brief, id: string, change: (p: Point) => Point) =>

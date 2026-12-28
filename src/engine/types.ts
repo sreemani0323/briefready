@@ -51,6 +51,15 @@ export interface Point {
   original?: { text: string; status: Status; reason?: Reason };
 }
 
+/** Something the language model noticed and the user has not accepted yet. It is not part of the brief. */
+export interface Suggestion {
+  id: string;
+  kind: Kind;
+  receipt: Receipt;
+  /** Set when the words would not settle the decision. */
+  reason?: Reason;
+}
+
 export interface Brief {
   id: string;
   title: string;
@@ -61,6 +70,9 @@ export interface Brief {
   questionEdits: Record<string, string>;
   hiddenQuestions: string[];
   notes: string;
+  /** Where the AI check stands. Absent when the user chose a rules-only review. */
+  ai?: "pending" | "done" | "failed";
+  suggestions?: Suggestion[];
   createdAt: string;
   updatedAt: string;
 }

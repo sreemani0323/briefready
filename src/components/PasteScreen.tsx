@@ -3,8 +3,9 @@ import { useRef, useState } from "react";
 import { MAX_REQUEST_LENGTH } from "@/engine/brief";
 import { EXAMPLES } from "@/lib/examples";
 
-export function PasteScreen({ onReview }: { onReview: (text: string) => void }) {
+export function PasteScreen({ ai, onReview }: { ai: boolean; onReview: (text: string, useAi: boolean) => void }) {
   const [text, setText] = useState("");
+  const [useAi, setUseAi] = useState(ai);
   const [problem, setProblem] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -13,7 +14,7 @@ export function PasteScreen({ onReview }: { onReview: (text: string) => void }) 
     if (!text.trim()) setProblem("Paste a message first.");
     else if (text.length > MAX_REQUEST_LENGTH)
       setProblem(`This message is too long. Keep it under ${MAX_REQUEST_LENGTH.toLocaleString("en")} characters.`);
-    else return onReview(text);
+    else return onReview(text, useAi);
     box.current?.focus();
   }
 
@@ -43,6 +44,18 @@ export function PasteScreen({ onReview }: { onReview: (text: string) => void }) 
             {problem}
           </p>
         )}
+        {ai && (
+          <div className="ai-choice">
+            <label>
+              <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} aria-describedby="ai-note" />
+              Also check with AI
+            </label>
+            <p id="ai-note" className="quiet">
+              This sends the message to Groq, an AI provider. Remove names, phone numbers and other personal details first, or untick
+              this to use only the built-in rules.
+            </p>
+          </div>
+        )}
         <button className="primary large">Review request</button>
       </form>
       <div className="examples">
@@ -62,7 +75,7 @@ export function PasteScreen({ onReview }: { onReview: (text: string) => void }) 
         ))}
       </div>
       <p id="request-note" className="quiet">
-        The review runs in your browser, and your brief is saved only on this device.
+        Your brief is saved only in this browser.
       </p>
     </main>
   );
