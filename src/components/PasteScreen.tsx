@@ -1,12 +1,16 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { MAX_REQUEST_LENGTH } from "@/engine/brief";
+import { readiness } from "@/engine/format";
 import { EXAMPLES } from "@/lib/examples";
+import { savedHere, watchSaved } from "@/lib/sync";
+import Link from "next/link";
 
-export function PasteScreen({ ai, onReview }: { ai: boolean; onReview: (text: string, useAi: boolean) => void }) {
+export function PasteScreen({ ai, saving, onReview }: { ai: boolean; saving: boolean; onReview: (text: string, useAi: boolean) => void }) {
   const [text, setText] = useState("");
   const [useAi, setUseAi] = useState(ai);
   const [problem, setProblem] = useState("");
+  const saved = useSyncExternalStore(watchSaved, savedHere, savedHere);
   const box = useRef<HTMLTextAreaElement>(null);
 
   function submit(e: React.FormEvent) {
@@ -75,8 +79,21 @@ export function PasteScreen({ ai, onReview }: { ai: boolean; onReview: (text: st
         ))}
       </div>
       <p id="request-note" className="quiet">
-        Your brief is saved only in this browser.
+        Your brief stays in this browser{saving && " unless you choose to save it"}.
       </p>
+      {saved.length > 0 && (
+        <section className="saved">
+          <h2>Your saved briefs</h2>
+          <ul>
+            {saved.map(({ key, brief }) => (
+              <li key={key}>
+                <Link href={`/b/${key}`}>{brief.title}</Link>
+                <span className="quiet">{readiness(brief)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

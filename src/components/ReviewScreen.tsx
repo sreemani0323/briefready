@@ -24,10 +24,18 @@ export function ReviewScreen({
   brief,
   onChange,
   onUpdate,
+  onNew,
+  confirmNew = false,
+  saving,
 }: {
   brief: Brief;
-  onChange: (b: Brief | null) => void;
+  onChange: (b: Brief) => void;
   onUpdate: (change: (b: Brief) => Brief) => void;
+  onNew: () => void;
+  /** Ask first, because an unsaved brief is deleted. */
+  confirmNew?: boolean;
+  /** Where the brief is kept, and what can be done about it. */
+  saving?: React.ReactNode;
 }) {
   useSuggestions(brief, onUpdate);
   const [active, setActive] = useState<string | null>(null);
@@ -72,6 +80,7 @@ export function ReviewScreen({
 
   function saveAnswer(reply: string, quote: string): string | null {
     if (form?.type !== "answer") return null;
+    if (reply.length > edit.MAX_REQUEST_LENGTH) return `This reply is too long. Keep it under ${edit.MAX_REQUEST_LENGTH.toLocaleString("en")} characters.`;
     const result = edit.recordAnswer(brief, { kind: form.kind, pointId: form.pointId, reply, quote });
     if (result.problem) return "Those words are not in the reply. Copy them exactly as the client wrote them.";
     change(result.brief, result.stillUnclear ? "Saved, but this is still unclear. The question has been updated." : "Confirmed with the client's words.");
@@ -121,7 +130,7 @@ export function ReviewScreen({
             {confirmingNew ? (
               <>
                 <span>Delete this brief?</span>
-                <button type="button" onClick={() => onChange(null)}>
+                <button type="button" onClick={onNew}>
                   Delete
                 </button>
                 <button type="button" onClick={() => setConfirmingNew(false)}>
@@ -129,7 +138,7 @@ export function ReviewScreen({
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setConfirmingNew(true)}>
+              <button type="button" onClick={() => (confirmNew ? setConfirmingNew(true) : onNew())}>
                 New request
               </button>
             )}
@@ -139,6 +148,7 @@ export function ReviewScreen({
       </header>
 
       <main className="review">
+        {saving && <div className="saving">{saving}</div>}
         <Messages brief={brief} active={active} onPick={setActive} />
 
         <div className="work">

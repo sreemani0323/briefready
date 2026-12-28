@@ -30,6 +30,11 @@ export function saveBrief(brief: Brief | null) {
   listeners.forEach((l) => l());
 }
 
+/** Closes the draft once it has been saved under its own link. */
+export function clearDraft(id: string) {
+  if (read()?.id === id) saveBrief(null);
+}
+
 /** Changes the brief as it is now, for work that finishes later. */
 export function updateBrief(change: (b: Brief) => Brief) {
   const brief = read();

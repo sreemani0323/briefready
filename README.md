@@ -19,6 +19,16 @@ A point can only be Confirmed when it is linked to the client's exact words, cal
 3. **Ask**: copy up to five questions, most important first.
 4. **Answer**: add the client's reply and pick the words that settle a point.
 5. **Copy** the brief and checklist. Open fields say "To be confirmed".
+6. **Save**, if you want to, and get a private link. Later changes save by themselves.
+
+## What the AI does, and does not do
+
+The built-in rules review the message first. If the user leaves "Also check with AI" ticked, a small open model (gpt-oss-20b, hosted by Groq) then looks for points the rules missed.
+
+- The model may only point at words in the message and say what they are about.
+- Code drops any quote that is not in the message, and works out the status itself.
+- Suggestions stay outside the brief until the user accepts them.
+- If the model is off, slow or wrong, the rules-only review is already complete.
 
 ## Code map
 
@@ -28,12 +38,18 @@ A point can only be Confirmed when it is linked to the client's exact words, cal
 | `src/engine/text.ts` | Splits text into sentences and clauses, keeping positions |
 | `src/engine/extract.ts` | Rules that turn a message into points |
 | `src/engine/receipts.ts` | The receipt check |
+| `src/engine/suggest.ts` | Checks what the AI model suggests |
+| `src/engine/validate.ts` | Checks a brief again on the server before it is saved |
 | `src/engine/gaps.ts` | The fixed checklist that decides what is missing |
 | `src/engine/questions.ts` | Questions and their order |
 | `src/engine/brief.ts` | Every change a user can make |
 | `src/engine/format.ts` | The brief, checklist and copied text |
+| `src/lib/model.ts` | The only code that calls the AI model |
+| `src/lib/db.ts` | The only code that talks to the database |
+| `src/lib/sync.ts` | Autosave, offline changes and edit conflicts |
+| `src/app/api/` | The server routes |
 | `src/components/` | The screens |
-| `tests/` | Engine tests |
+| `tests/` | Engine, AI and saving tests |
 
 The engine has no dependency on React or the browser page, so it can be tested on its own.
 
@@ -46,21 +62,30 @@ npm install
 npm run dev
 ```
 
+AI suggestions and saving are optional and need keys. Copy `.env.example` to `.env.local` and fill it in. The database table is created on first use.
+
 Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Privacy
 
-The review runs in the browser. The brief is saved only in that browser, and "New request" deletes it.
+- A brief stays in the browser unless the user chooses to save it.
+- Text goes to Groq only when "Also check with AI" is ticked. The screen says so before anything is sent.
+- A saved brief has a link that cannot be guessed. **Anyone with the link can read and change the brief**, because there are no accounts.
+- "Delete brief" removes it from the database.
+- Client text is never written to our logs.
 
 ## Known limits
 
 - The rules read English and work best for website and app requests.
 - They match words and patterns, so unusual phrasing can be missed. The user should check every point.
+- The AI check reads the first message, not later replies.
+- Request limits are counted in each server's memory, so they are approximate.
 - Two statements that disagree are not compared yet.
 
 ## Disclosures
 
 - **AI assistance:** Claude (Anthropic) was used to write code, tests and documentation in this repository. ChatGPT and Perplexity were used during planning.
-- **Libraries:** Next.js, React, TypeScript, ESLint, Vitest.
+- **Libraries:** Next.js, React, TypeScript, node-postgres, @vercel/functions, ESLint, Vitest, PGlite (tests only).
+- **Services:** Vercel, Neon and Groq, on their free plans.
 - **Fonts:** Barlow and Barlow Semi Condensed, from Google Fonts.
 - **Starter code:** the project was created with `create-next-app`.

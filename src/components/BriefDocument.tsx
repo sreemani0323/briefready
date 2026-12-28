@@ -1,5 +1,5 @@
 import type { Brief, Kind, Point } from "@/engine/types";
-import { restoreKind, setNotes, setTitle } from "@/engine/brief";
+import { MAX_REQUEST_LENGTH, restoreKind, setNotes, setTitle } from "@/engine/brief";
 import { briefText, checklist, sections, TBC } from "@/engine/format";
 import { missingKinds } from "@/engine/gaps";
 import { CopyButton } from "./CopyButton";
@@ -66,7 +66,7 @@ export function BriefDocument({ brief, onChange, onReword, onAnswer }: Props) {
           </dl>
           <label className="notes">
             Your notes
-            <textarea rows={3} value={brief.notes} onChange={(e) => onChange(setNotes(brief, e.target.value))} />
+            <textarea rows={3} maxLength={MAX_REQUEST_LENGTH} value={brief.notes} onChange={(e) => onChange(setNotes(brief, e.target.value))} />
           </label>
         </div>
         <div className="checklist">
