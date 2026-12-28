@@ -1,5 +1,5 @@
 import { KINDS, type Brief, type Kind, type Message, type Point, type Reason, type Suggestion } from "./types";
-import { NEGATOR, NOT_NEEDED, ROUGH_NUMBER, WRITTEN_CONTENT } from "./lexicon";
+import { DELIVERABLE_NOUN, NEGATOR, NOT_NEEDED, ROUGH_NUMBER, WRITTEN_CONTENT } from "./lexicon";
 import { extract, readClauses } from "./extract";
 import { findReceipt, isGenuine, isOnlyVague, receiptAt, whyNotConfirmed } from "./receipts";
 import { overlaps, sentenceCase } from "./text";
@@ -44,6 +44,8 @@ export function doubt(kind: Kind, message: Message, start: number, end: number):
   // "We don't need a blog" quoted as "a blog" would say the opposite.
   const saysNo = NEGATOR.test(quote) || NOT_NEEDED.test(quote);
   if (kind === "exclusion" ? !saysNo : saysNo || read.some((c) => c.mood === "negated" && end > c.negatedFrom)) return "mentioned";
+  // The deliverable decides the whole checklist, so "online" alone must not settle it.
+  if (kind === "deliverable" && !new RegExp(`\\b${DELIVERABLE_NOUN}\\b`, "i").test(quote)) return "mentioned";
   if (kind === "deadline") {
     const dates = extract({ ...message, text: `need it ${quote}` }).filter((p) => p.kind === "deadline");
     if (!dates.some((d) => d.status === "confirmed")) return dates[0]?.reason ?? "vague";

@@ -193,7 +193,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
       const body = /(?:\S+\s+)?be able to\s+|\b(?:can|should|must|(?:need|want) to)\s+/i.exec(quote)!;
       if (/^(?:we|i)\s+(?!\S+ (?:to )?be able to)/i.test(quote)) return;
       let end = s.end;
-      const stop = /\s+(?:but|although|maybe|by \d|before|asap|please|thanks)\b/i.exec(quote.slice(body.index + body[0].length));
+      const stop = /\s+(?:but|although|maybe|by \d|(?<!\b(?:minutes?|hours?|days?|nights?|evening|morning|weeks?)\s+)before|asap|please|thanks)\b/i.exec(quote.slice(body.index + body[0].length));
       if (stop) end = s.start + body.index + body[0].length + stop.index;
       const span = trimSpan(text, { start: s.start + body.index + body[0].length, end });
       const clause = clauseAt(s.start);

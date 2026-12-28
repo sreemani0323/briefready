@@ -51,6 +51,7 @@ describe("the model cannot talk its way to confirmed", () => {
     ["an exclusion without its no", "We are not keen on stock photos", hint("exclusion", "stock photos")],
     ["a deadline with no date", "Finish it when the hall is painted", hint("deadline", "when the hall is painted")],
     ["an item in a list ruled out", "We don't want pop art, gradients or neon", hint("style", "neon")],
+    ["a deliverable that names no thing", "I want batch timings online", hint("deliverable", "online")],
     ["the model's own doubt", "Buyers reach us in one tap", hint("feature", "reach us in one tap", false)],
   ])("%s stays unclear", (_, text, h) => {
     expect(only(text, h).points.at(-1)!.status).toBe("unclear");

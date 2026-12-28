@@ -189,3 +189,8 @@ describe("receipt helpers", () => {
     expect(unsupported("Login needed", ["No login needed"])).not.toEqual([]);
   });
 });
+
+it("keeps the timing of a feature, but not the project's deadline", () => {
+  expect(quotes(review("They should get a reminder on WhatsApp the day before a test."), "confirmed", "feature")).toEqual(["get a reminder on WhatsApp the day before a test"]);
+  expect(quotes(review("People should be able to book a table before 5 March."), "confirmed", "feature")).toEqual(["book a table"]);
+});
