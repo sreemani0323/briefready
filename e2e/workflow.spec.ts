@@ -13,6 +13,11 @@ test("a pasted request becomes a brief that can be copied", async ({ page }) => 
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("WEBSITE FOR MY BAKERY");
   expect(copied).toContain("To be confirmed: the client said “ASAP”");
+  // On paper there is only the brief.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".sheet")).toBeVisible();
+  for (const hidden of [".bar", ".work", ".messages"]) await expect(page.locator(hidden)).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
   // A refresh must not lose the work.
   await page.reload();
   await expect(page.locator(".group.confirmed")).toContainText("website for my bakery");

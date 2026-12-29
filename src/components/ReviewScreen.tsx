@@ -5,6 +5,7 @@ import * as edit from "@/engine/brief";
 import { GAP_LABEL, KIND_LABEL, isReady, missingKinds, openKinds, requiredKinds } from "@/engine/gaps";
 import { briefText, readiness } from "@/engine/format";
 import { isOnlyVague, type Refusal } from "@/engine/receipts";
+import { Brand } from "./Brand";
 import { BriefDocument } from "./BriefDocument";
 import { CopyButton } from "./CopyButton";
 import { EditableText } from "./EditableText";
@@ -100,7 +101,7 @@ export function ReviewScreen({
 
   const receipt = (id: string, r: Receipt) => (
     <button key={`${r.messageId}:${r.start}`} type="button" className="quote" onClick={() => show(id)}>
-      Client: “{r.quote}”
+      Client: <span>“{r.quote}”</span>
     </button>
   );
   const quote = (p: Point) => p.receipts.map((r) => receipt(p.id, r));
@@ -122,7 +123,7 @@ export function ReviewScreen({
     <>
       <header className="bar">
         <div className="bar-inner">
-          <span className="brand">BriefReady</span>
+          <Brand />
           <span className={`state ${ready ? "is-ready" : ""}`} aria-live="polite">
             {readiness(brief)}
           </span>

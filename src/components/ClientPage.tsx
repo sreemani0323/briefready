@@ -2,6 +2,8 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { Brand } from "./Brand";
+
 interface Ask {
   title: string;
   questions: { id: string; text: string }[];
@@ -81,7 +83,7 @@ export function ClientPage() {
   const more = ask.questions.length > 0;
   return (
     <main className="client">
-      <p className="brand">BriefReady</p>
+      <Brand />
       <h1>{ask.title === "Untitled brief" ? "Questions about your project" : ask.title}</h1>
       {sent && (
         <p className="thanks" role="status">

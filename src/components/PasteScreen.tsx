@@ -5,6 +5,8 @@ import { readiness } from "@/engine/format";
 import { EXAMPLES } from "@/lib/examples";
 import { savedHere, watchSaved } from "@/lib/sync";
 import Link from "next/link";
+import { Brand } from "./Brand";
+import { Preview } from "./Preview";
 
 export function PasteScreen({ ai, saving, onReview }: { ai: boolean; saving: boolean; onReview: (text: string, useAi: boolean) => void }) {
   const [text, setText] = useState("");
@@ -24,7 +26,8 @@ export function PasteScreen({ ai, saving, onReview }: { ai: boolean; saving: boo
 
   return (
     <main className="paste">
-      <p className="brand">BriefReady</p>
+      <Brand />
+      <div className="paste-main">
       <h1>Paste your client&rsquo;s message</h1>
       <p className="lead">
         See what is confirmed, what is unclear and what is missing. Then copy a clear brief and the questions to send back.
@@ -34,7 +37,7 @@ export function PasteScreen({ ai, saving, onReview }: { ai: boolean; saving: boo
         <textarea
           id="request"
           ref={box}
-          rows={9}
+          rows={8}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -81,6 +84,8 @@ export function PasteScreen({ ai, saving, onReview }: { ai: boolean; saving: boo
       <p id="request-note" className="quiet">
         Your brief stays in this browser{saving && " unless you choose to save it"}.
       </p>
+      </div>
+      <Preview />
       {saved.length > 0 && (
         <section className="saved">
           <h2>Your saved briefs</h2>

@@ -28,7 +28,12 @@ export function BriefDocument({ brief, onChange, onReword, onAnswer }: Props) {
     <section className="document" aria-labelledby="brief-title">
       <div className="section-head">
         <h1 id="brief-title">Draft brief</h1>
-        <CopyButton text={briefText(brief)} label="Copy brief" className="primary" />
+        <div className="actions">
+          <button type="button" className="strong" onClick={() => window.print()}>
+            Print or save as PDF
+          </button>
+          <CopyButton text={briefText(brief)} label="Copy brief" className="primary" />
+        </div>
       </div>
       <p className="quiet">Select any text to edit it.</p>
       <div className="sheet">
@@ -66,7 +71,7 @@ export function BriefDocument({ brief, onChange, onReword, onAnswer }: Props) {
           </dl>
           <label className="notes">
             Your notes
-            <textarea rows={3} maxLength={MAX_REQUEST_LENGTH} value={brief.notes} onChange={(e) => onChange(setNotes(brief, e.target.value))} />
+            <textarea rows={3} placeholder=" " maxLength={MAX_REQUEST_LENGTH} value={brief.notes} onChange={(e) => onChange(setNotes(brief, e.target.value))} />
           </label>
         </div>
         <div className="checklist">
