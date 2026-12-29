@@ -8,6 +8,7 @@ import { isOnlyVague, type Refusal } from "@/engine/receipts";
 import { BriefDocument } from "./BriefDocument";
 import { CopyButton } from "./CopyButton";
 import { EditableText } from "./EditableText";
+import { scrollToVisible } from "@/lib/scroll";
 import { useSuggestions } from "@/lib/useSuggestions";
 import { Messages } from "./Messages";
 import { Questions } from "./Questions";
@@ -68,7 +69,7 @@ export function ReviewScreen({
 
   function show(id: string) {
     setActive(id);
-    document.querySelector(`[data-mark~="${id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    scrollToVisible(`[data-mark~="${id}"]`, { block: "center", behavior: "smooth" });
   }
 
   function reword(point: Point, text: string) {
@@ -126,9 +127,21 @@ export function ReviewScreen({
             {readiness(brief)}
           </span>
           <nav aria-label="Sections">
-            <a href="#review-title">Review</a>
-            <a href="#ask-title">Questions</a>
-            <a href="#brief-title">Brief</a>
+            {(["Review", "Questions", "Brief"] as const).map((name) => {
+              const target = { Review: "#review-title", Questions: "#ask-title", Brief: "#brief-title" }[name];
+              return (
+                <a
+                  key={name}
+                  href={target}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToVisible(target);
+                  }}
+                >
+                  {name}
+                </a>
+              );
+            })}
           </nav>
           <div className="bar-actions">
             {confirmingNew ? (

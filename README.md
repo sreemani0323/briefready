@@ -59,6 +59,7 @@ The built-in rules review the message first. If the user leaves "Also check with
 | `src/app/api/` | The server routes |
 | `src/components/` | The screens |
 | `tests/` | Engine, AI and saving tests |
+| `e2e/` | Browser tests of the whole workflow |
 
 The engine has no dependency on React or the browser page, so it can be tested on its own.
 
@@ -73,7 +74,9 @@ npm run dev
 
 AI suggestions and saving are optional and need keys. Copy `.env.example` to `.env.local` and fill it in. The database table is created on first use.
 
-Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
+To try saving without a database account, run `node e2e/server.mjs`. It uses a temporary database.
+
+Checks: `npm test`, `npm run test:browser` (needs Microsoft Edge), `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Privacy
 

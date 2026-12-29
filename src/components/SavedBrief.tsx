@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BriefSync, type SyncState } from "@/lib/sync";
+import { scrollToVisible } from "@/lib/scroll";
 import { clearDraft } from "@/lib/store";
 import { CopyButton } from "./CopyButton";
 import { ReviewScreen } from "./ReviewScreen";
@@ -52,7 +53,10 @@ function Opened({ briefKey }: { briefKey: string }) {
   // A brief that was just saved is no longer an unsaved draft.
   const id = brief?.id;
   useEffect(() => {
-    if (id) clearDraft(id);
+    if (!id) return;
+    clearDraft(id);
+    // Coming from "Create client link", which continues in the questions.
+    if (window.location.hash === "#ask-title") scrollToVisible("#ask-title");
   }, [id]);
 
   if (!brief) {

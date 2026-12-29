@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+
+const REQUEST = "Hi, need a website for my bakery ASAP. People should see the menu, maybe online booking.";
+
+test("a pasted request becomes a brief that can be copied", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#request").fill(REQUEST);
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.locator(".group.confirmed")).toContainText("Client: “website for my bakery”");
+  await expect(page.locator(".group.unclear")).toContainText("ASAP");
+  await expect(page.locator(".group.missing")).toContainText("Which pages are needed");
+  await page.getByRole("button", { name: "Copy brief" }).first().click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("WEBSITE FOR MY BAKERY");
+  expect(copied).toContain("To be confirmed: the client said “ASAP”");
+  // A refresh must not lose the work.
+  await page.reload();
+  await expect(page.locator(".group.confirmed")).toContainText("website for my bakery");
+});
+
+test("the client answers on a phone and the open brief becomes ready", async ({ page, browser }) => {
+  await page.goto("/");
+  await page.locator("#request").fill(REQUEST);
+  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Create client link" }).click();
+  await page.waitForURL(/\/b\//);
+  await expect(page.locator("#ask-title").filter({ visible: true })).toBeInViewport();
+  const link = (await page.getByRole("link", { name: "See their page" }).getAttribute("href"))!;
+  expect(decodeURIComponent((await page.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href"))!)).toContain(link);
+
+  const phone = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+  await phone.goto(link);
+  await phone.getByLabel(/What date do you need/).fill("soon");
+  await phone.getByLabel(/Which pages/).fill("Home, Menu and Contact");
+  await phone.getByLabel(/Who will provide/).fill("I will send the text and photos by 5 January");
+  await phone.getByLabel(/call this finished/).fill("People can see the menu on their phone");
+  await phone.getByLabel(/online booking/).fill("No thanks");
+  await phone.getByRole("button", { name: "Send answers" }).click();
+  await expect(phone.getByText("Thank you, your answers were sent.")).toBeVisible();
+
+  // The vague answer is asked again on the same page.
+  await phone.getByLabel(/You said “soon”/).fill("20 January 2027");
+  await phone.getByRole("button", { name: "Send answers" }).click();
+  await expect(phone.getByText("Nothing else is needed.")).toBeVisible();
+
+  const seen = (selector: string) => page.locator(selector).filter({ visible: true });
+  await expect(seen(".state")).toHaveText("Ready to start", { timeout: 30_000 });
+  await expect(seen(".document")).toContainText("Not included");
+  // The page before saving stays hidden in memory. Links must reach the visible one.
+  for (const [name, id] of [["Brief", "#brief-title"], ["Review", "#review-title"], ["Questions", "#ask-title"]]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(seen(id)).toBeInViewport();
+  }
+});
