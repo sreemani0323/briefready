@@ -235,6 +235,10 @@ describe("wording found in public job posts", () => {
   it("does not take the shop for the job when only writing is asked for", () => {
     expect(job("Please write product descriptions for my online store.")).not.toContain("online store");
   });
+  it("does not confirm a request for information, or a place where the work is used", () => {
+    expect(quotes(review("I need an automation. Please let me know if there will be any regular costs."), "confirmed", "feature")).toEqual([]);
+    expect(job("I need 10 product images. They will be used on our website course pages.")).not.toContain("website");
+  });
   it("does not read page speed as a deadline", () => {
     expect(review("I need a landing page. It should load quickly.").points.filter((p) => p.kind === "deadline")).toEqual([]);
   });

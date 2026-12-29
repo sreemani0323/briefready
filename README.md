@@ -76,6 +76,7 @@ Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Known limits
 
+- On 9 public job posts the code had never seen, the rules alone got 74% of the checks right. See [the accuracy check](docs/accuracy.md).
 - The rules read English and work best for website and app requests.
 - They match words and patterns, so unusual phrasing can be missed. The user should check every point.
 - The AI check reads the first message, not later replies.

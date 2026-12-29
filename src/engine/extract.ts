@@ -194,7 +194,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
     if (/\b(?:both|each|every|all|another|any|other|admin|management|across|optimi[sz]ing)\s+(?:\S+\s+){0,2}$/i.test(before)) return;
     if (/\b(?:my|our)\s+$/i.test(before) && /^\s+(?:needs?|is|has|was)\b/i.test(after)) return;
     // "Descriptions for my online store" and "website content" ask for the writing, not the site.
-    if (/\bfor (?:my|our|the)\s+$/i.test(before) || /^(?: or \p{L}+)?\s+(?:content|copy|text|descriptions?)\b/iu.test(after)) return;
+    if (/\b(?:for|used? (?:on|in|for)) (?:my|our|the)\s+$/i.test(before) || /^(?: or \p{L}+)?\s+(?:content|copy|text|descriptions?)\b/iu.test(after)) return;
     const cut = / for (?:my|our|the|an?|your)$/i.exec(text.slice(s.start, s.end));
     if (cut) s = { start: s.start, end: s.end - cut[0].length };
     if (!reworked && /\b(?:like|similar to|unlike|current|existing|old|previous|competitor['’]?s?)\s+(?:\S+\s+){0,2}$/i.test(before)) return;
@@ -250,7 +250,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
 
   // "…helping users find outfit ideas", "The integration must support creating projects"
   const thing = "(?:app|application|site|website|store|software|system|platform|integration|tool|bot|plug-?in|dashboard|it)";
-  const doing = "(?!(?:be|look|feel|have|load|work|run|help|clearly|also|not|reflect|match)\\b)";
+  const doing = "(?!(?:know|be|look|feel|have|load|work|run|help|clearly|also|not|reflect|match)\\b)";
   each(`(?:help(?:ing|s)?|allow(?:ing|s)?|let(?:ting|s)?|enabl(?:e|es|ing)) (?:customers|users|people|visitors|members|clients|students|me|us|them)(?: to)? ${doing}\\p{L}+[^,.;!?\\n]*`, (s) => {
     const lead = /^\S+ \S+(?: to)? /i.exec(text.slice(s.start, s.end))!;
     const span = trimSpan(text, { start: s.start + lead[0].length, end: s.end });
