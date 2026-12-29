@@ -6,13 +6,19 @@ test("a pasted request becomes a brief that can be copied", async ({ page }) => 
   await page.goto("/");
   await page.locator("#request").fill(REQUEST);
   await page.getByRole("button", { name: "Review request" }).click();
-  await expect(page.locator(".group.confirmed")).toContainText("Client: “website for my bakery”");
+  await expect(page.locator(".group.confirmed")).toContainText("“website for my bakery”");
   await expect(page.locator(".group.unclear")).toContainText("ASAP");
   await expect(page.locator(".group.missing")).toContainText("Which pages are needed");
   await page.getByRole("button", { name: "Copy brief" }).first().click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("WEBSITE FOR MY BAKERY");
   expect(copied).toContain("To be confirmed: the client said “ASAP”");
+  // A point in the client's own words is shown once. After rewording, the proof stays beside it.
+  await expect(page.locator(".group.confirmed textarea")).toHaveCount(0);
+  await page.locator(".document").getByLabel("Deliverable").fill("Bakery website");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".group.confirmed textarea")).toHaveValue("Bakery website");
+  await expect(page.locator(".group.confirmed")).toContainText("Client: “website for my bakery”");
   // On paper there is only the brief.
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".sheet")).toBeVisible();

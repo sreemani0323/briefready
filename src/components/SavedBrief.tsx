@@ -107,7 +107,7 @@ function Opened({ briefKey }: { briefKey: string }) {
             ) : (
               "Saving…"
             )}{" "}
-            {status === "conflict" ? "Which version should stay?" : status !== "offline" && "Anyone with the team link can read and change this brief. Clients get their own link, under Questions."}
+            {status === "conflict" ? "Which version should stay?" : status !== "offline" && "Anyone with the team link can open and edit this brief."}
           </p>
           <div className="actions">
             {status === "conflict" ? (

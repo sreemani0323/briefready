@@ -99,12 +99,15 @@ export function ReviewScreen({
       <AnswerForm brief={brief} label={GAP_LABEL[kind] ?? KIND_LABEL[kind]} onSave={saveAnswer} onCancel={() => setForm(null)} />
     ) : null;
 
-  const receipt = (id: string, r: Receipt) => (
+  const receipt = (id: string, r: Receipt, reworded = false) => (
     <button key={`${r.messageId}:${r.start}`} type="button" className="quote" onClick={() => show(id)}>
-      Client: <span>“{r.quote}”</span>
+      {reworded && "Client: "}
+      <span>“{r.quote}”</span>
     </button>
   );
-  const quote = (p: Point) => p.receipts.map((r) => receipt(p.id, r));
+  const quote = (p: Point, reworded = false) => p.receipts.map((r) => receipt(p.id, r, reworded));
+  // When the point is the client's own words, the quote alone says it. The brief below is where it is reworded.
+  const sameWords = (p: Point) => p.receipts.length === 1 && p.receipts[0].quote.toLowerCase() === p.text.toLowerCase();
   const suggestions = brief.suggestions ?? [];
 
   function accept(id: string) {
@@ -215,13 +218,21 @@ export function ReviewScreen({
               <Group status="confirmed" title="Confirmed" count={confirmed.length} hint="The client said it. Select a quote to see where.">
                 {confirmed.map((p) => (
                   <Row key={p.id} kind={p.kind} active={active === p.id}>
-                    <EditableText value={p.text} label={`${KIND_LABEL[p.kind]}, confirmed`} onSave={(t) => reword(p, t)} />
-                    {quote(p)}
-                    <div className="actions">
-                      <button type="button" onClick={() => change(edit.markUnclear(brief, p.id))} aria-label={`Mark unclear: ${p.text}`}>
-                        Mark unclear
-                      </button>
-                      {remove(p)}
+                    <div className="point">
+                      {sameWords(p) ? (
+                        quote(p)
+                      ) : (
+                        <div>
+                          <EditableText value={p.text} label={`${KIND_LABEL[p.kind]}, confirmed`} onSave={(t) => reword(p, t)} />
+                          {quote(p, true)}
+                        </div>
+                      )}
+                      <div className="actions">
+                        <button type="button" onClick={() => change(edit.markUnclear(brief, p.id))} aria-label={`Mark unclear: ${p.text}`}>
+                          Mark unclear
+                        </button>
+                        {remove(p)}
+                      </div>
                     </div>
                   </Row>
                 ))}

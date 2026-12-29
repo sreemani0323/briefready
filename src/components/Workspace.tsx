@@ -87,7 +87,7 @@ function SaveOffer({ brief }: { brief: Brief }) {
         {state === "failed" ? (
           <strong>It could not be saved. Your brief is still in this browser.</strong>
         ) : (
-          "Only in this browser. Save it to get a private link that anyone you share it with can open and change."
+          "Only in this browser. Once saved, anyone with its link can open and edit it."
         )}
       </p>
       <div className="actions">
