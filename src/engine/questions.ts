@@ -20,7 +20,7 @@ const GAP_QUESTION: Partial<Record<Kind, string>> = {
 };
 
 function askAbout(point: Point): string {
-  const said = `“${point.receipts[point.receipts.length - 1]?.quote ?? point.text}”`;
+  const said = `“${point.receipts[0]?.quote ?? point.text}”`;
   switch (point.kind) {
     case "deliverable":
       return `You mentioned ${said}. Is that what you would like made?`;

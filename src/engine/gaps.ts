@@ -26,6 +26,9 @@ export const GAP_LABEL: Partial<Record<Kind, string>> = {
 /** Must-answer decisions, in the order they block a quote or the start of work. */
 const WEB: Kind[] = ["deliverable", "deadline", "page", "feature", "content", "done"];
 const APP: Kind[] = ["deliverable", "deadline", "feature", "content", "done"];
+const TOOL: Kind[] = ["deliverable", "deadline", "feature", "done"];
+/** A logo, or writing itself: "who provides the text?" makes no sense here. */
+const SIMPLE: Kind[] = ["deliverable", "deadline", "done"];
 const OTHER: Kind[] = ["deliverable", "deadline", "content", "done"];
 
 type Work = Pick<Brief, "points" | "dismissed">;
@@ -36,7 +39,16 @@ export function requiredKinds(brief: Work): Kind[] {
     .map((p) => p.text)
     .join(" ");
   const web = /re-?design|revamp|rebuild|web|site|landing|store|shop|portal|platform|marketplace|page/i.test(what);
-  const list = !what || web ? WEB : /\bapps?\b|dashboard/i.test(what) ? APP : OTHER;
+  const list =
+    !what || web
+      ? WEB
+      : /\bapp(?:lication)?s?\b|dashboard/i.test(what)
+        ? APP
+        : /software|bot\b|plug-?in|extension|integration|server|automation|\bcrm\b|system|\btool\b/i.test(what)
+          ? TOOL
+          : /^(?:logo|.*\b(?:content|copywriting|translation|articles?|descriptions?))\b/i.test(what) && !/posts?|designs|card/i.test(what)
+            ? SIMPLE
+            : OTHER;
   return list.filter((k) => !brief.dismissed.includes(k));
 }
 

@@ -89,6 +89,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
   const { text } = message;
   const all = readClauses(text);
   const found: Found[] = [];
+  const sentenceAt = (i: number) => sentences(text).find((x) => i >= x.start && i < x.end) ?? { start: 0, end: text.length };
   const clauseAt = (i: number) => all.find((c) => i >= c.start && i < c.end) ?? all[all.length - 1];
   const taken = (span: Span, ...kinds: Kind[]) =>
     found.some((f) => (kinds.length === 0 || kinds.includes(f.kind)) && overlaps(f, span));
@@ -131,7 +132,10 @@ export function extract(message: Message): Omit<Point, "id">[] {
     const quote = text.slice(s.start, s.end);
     if (!lex.CONTENT_NOUN.test(quote) || taken(s)) return;
     const unsure = clauseAt(s.start).mood === "negated" || /\bcould\b/i.test(quote);
-    add("content", s, { partial: !lex.WRITTEN_CONTENT.test(quote), ...(unsure && { status: "unclear", reason: "hedged" }) });
+    // "I will provide the product information, images and copy": take the whole list.
+    const more = /^(?:\s*,\s*(?:and\s+)?(?:\p{L}+\s+)?(?:information|images|photos|pictures|copy|text|content|logos?|videos?|materials|descriptions|details|files)\b)+/iu.exec(text.slice(s.end));
+    if (more) s = { start: s.start, end: s.end + more[0].length };
+    add("content", s, { partial: !lex.WRITTEN_CONTENT.test(text.slice(s.start, s.end)), ...(unsure && { status: "unclear", reason: "hedged" }) });
   });
   each("(?:we|i|he|she|they)(?:['’]ve)?(?: already)?(?: have| has| got| don['’]?t have| do not have)(?: already)?\\b(?:(?! but\\b)[^,.;!?\\n])*", (s) => {
     const quote = text.slice(s.start, s.end);
@@ -142,6 +146,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
   each("(?:the |all )?(?:photos|pictures|images|content|text|copy|logo|materials?)(?: (?:and|&) \\p{L}+)? (?:will be|are|is) (?:provided|supplied|sent|written|ready|shared)[^,.;!?\\n]*", (s) => {
     const quote = text.slice(s.start, s.end);
     if (taken(s)) return;
+    if (/ready (?:to|for)\b/i.test(quote)) return;
     const known = /\bready\b|\bby (?:us|me|you|our|my)\b/i.test(quote);
     add("content", s, { partial: !lex.WRITTEN_CONTENT.test(quote), ...(!known && { status: "unclear", reason: "mentioned" }) });
   });
@@ -158,12 +163,18 @@ export function extract(message: Message): Omit<Point, "id">[] {
     if (clause.mood === "negated" && s.start >= clause.negatedFrom) return;
     add("page", s);
   });
+  each(`(?:an? |the )?${lex.PAGE_NAME} (?:sections?|pages?)|(?:all )?(?:the |our |my )?(?:same|existing|current) pages`, (s) => {
+    const clause = clauseAt(s.start);
+    if (!taken(s) && !(clause.mood === "negated" && s.start >= clause.negatedFrom)) add("page", s);
+  });
   each(`${lex.PAGE_NAME}(?:\\s+${lex.PAGE_NAME}){2,}`, (s) => {
     if (!taken(s) && clauseAt(s.start).mood !== "negated") add("page", s);
   });
   each(`(?:(?:about|around|maybe|approximately|roughly|up to|at least)\\s+)?${COUNT}(?:\\s*(?:-|–|to|or)\\s*${COUNT})?(?:\\s*-\\s*|\\s+)(?:\\p{L}+\\s+)?pages?`, (s) => {
     const quote = text.slice(s.start, s.end);
     if (/^an?\s/i.test(quote) || taken(s, "page")) return;
+    // "A one-page website" names the job. It is not a page count on its own.
+    if (/^(?:one|single|1)\b/i.test(quote) && new RegExp(`^\\s+(?:${lex.DELIVERABLE_PREFIX} )*${lex.DELIVERABLE_NOUN}\\b`, "i").test(text.slice(s.end))) return;
     const range = /\d\s*(?:-|–|to|or)\s*\d|\b(?:up to|at least|about|around|roughly)\b|\bor\b/i.test(quote);
     add("page", s, range ? { status: "unclear", reason: "hedged" } : {});
   });
@@ -172,20 +183,37 @@ export function extract(message: Message): Omit<Point, "id">[] {
   const redo = "(?:redesign(?:ing)?|revamp(?:ing)?|rebuild(?:ing)?|refresh(?:ing)?|updat(?:e|ing)|fix(?:ing)?)(?: of)?(?: (?:our|my|the|an?))?(?: (?:current|existing|old))? ";
   const stopWord =
     "(?:and|with|that|which|where|by|so|to|in|on|at|asap|before|within|it|please|under|but|as|using|quickly|urgently|soon|maybe|because|since|around|about|like)";
-  const word = `(?!${stopWord}\\b)[\\p{L}\\d'’&-]+`;
+  const word = `(?!(?!it (?:company|firm|business|services?|consultancy)\\b)${stopWord}\\b)[\\p{L}\\d'’&-]+`;
   const purpose = `(?: for (?!(?:now|free|sale|cheap|me|us|it|this|that|under)\\b)${word}(?: ${word}){0,5})?`;
   each(`(?:${redo})?(?:${lex.DELIVERABLE_PREFIX} )*${lex.DELIVERABLE_NOUN}${purpose}`, (s) => {
     if (taken(s, "page", "done", "content")) return;
     const before = text.slice(Math.max(0, s.start - 40), s.start);
-    if (/\b(?:like|similar to|unlike|current|existing|old|previous|competitor['’]?s?)\s+(?:\S+\s+){0,2}$/i.test(before)) return;
+    const after = text.slice(s.end, s.end + 40);
+    const reworked = /^\s+(?:to be )?(?:migrated|moved|redesigned|rebuilt|redone|fixed|updated|converted|improved|revamped)\b/i.test(after);
+    // "both platforms", "another chat app" and "the admin dashboard" are not the job itself.
+    if (/\b(?:both|each|every|all|another|any|other|admin|management|across|optimi[sz]ing)\s+(?:\S+\s+){0,2}$/i.test(before)) return;
+    if (/\b(?:my|our)\s+$/i.test(before) && /^\s+(?:needs?|is|has|was)\b/i.test(after)) return;
+    // "Descriptions for my online store" and "website content" ask for the writing, not the site.
+    if (/\bfor (?:my|our|the)\s+$/i.test(before) || /^(?: or \p{L}+)?\s+(?:content|copy|text|descriptions?)\b/iu.test(after)) return;
+    const cut = / for (?:my|our|the|an?|your)$/i.exec(text.slice(s.start, s.end));
+    if (cut) s = { start: s.start, end: s.end - cut[0].length };
+    if (!reworked && /\b(?:like|similar to|unlike|current|existing|old|previous|competitor['’]?s?)\s+(?:\S+\s+){0,2}$/i.test(before)) return;
     const clause = clauseAt(s.start);
     if (clause.mood === "negated" && s.start >= clause.negatedFrom) return;
     if (clause.mood === "hedged" && clause.softOnly) found.push({ kind: "deliverable", status: "confirmed", ...s });
     else add("deliverable", s);
   });
+  each("(?<!-)" + lex.ASKED_NOUN + purpose, (s) => {
+    const sentence = sentenceAt(s.start);
+    const before = text.slice(sentence.start, s.start);
+    const clause = clauseAt(s.start);
+    if (taken(s) || clause.mood !== "plain" || !/\b(?:need|want|require|looking for|create|design|build|develop|make)\s+(?!to\b)(?:[\p{L}\d-]+,?\s+){0,5}$/iu.test(before)) return;
+    add("deliverable", s);
+  });
+  keepTheJob(found, text);
   keepMostSpecificDeliverables(found, text);
   // "Our current website is slow. Please redesign it."
-  if (!found.some((f) => f.kind === "deliverable")) {
+  if (!found.some((f) => f.kind === "deliverable" && family(text.slice(f.start, f.end)) === "web")) {
     each("(?:re-?design|revamp|rebuild|refresh) (?:it|this|everything|the (?:whole|entire) thing)", (s) => {
       if (clauseAt(s.start).mood !== "negated" && !taken(s, "deliverable")) add("deliverable", s);
     });
@@ -198,6 +226,8 @@ export function extract(message: Message): Omit<Point, "id">[] {
       const quote = text.slice(s.start, s.end);
       const body = /(?:\S+\s+)?be able to\s+|\b(?:can|should|must|(?:need|want) to)\s+/i.exec(quote)!;
       if (/^(?:we|i)\s+(?!\S+ (?:to )?be able to)/i.test(quote)) return;
+      // "…shows where they can be used" describes, it does not ask.
+      if (/\b(?:where|how|when|why)\s+$/i.test(text.slice(Math.max(0, s.start - 8), s.start))) return;
       let end = s.end;
       const stop = /\s+(?:but|although|maybe|by \d|(?<!\b(?:minutes?|hours?|days?|nights?|evening|morning|weeks?)\s+)before(?!\s+\d{1,2}(?:[:.]\d\d)?\s*[ap]\.?m)|asap|please|thanks)\b/i.exec(quote.slice(body.index + body[0].length));
       if (stop) end = s.start + body.index + body[0].length + stop.index;
@@ -217,6 +247,20 @@ export function extract(message: Message): Omit<Point, "id">[] {
       }
     },
   );
+
+  // "…helping users find outfit ideas", "The integration must support creating projects"
+  const thing = "(?:app|application|site|website|store|software|system|platform|integration|tool|bot|plug-?in|dashboard|it)";
+  const doing = "(?!(?:be|look|feel|have|load|work|run|help|clearly|also|not|reflect|match)\\b)";
+  each(`(?:help(?:ing|s)?|allow(?:ing|s)?|let(?:ting|s)?|enabl(?:e|es|ing)) (?:customers|users|people|visitors|members|clients|students|me|us|them)(?: to)? ${doing}\\p{L}+[^,.;!?\\n]*`, (s) => {
+    const lead = /^\S+ \S+(?: to)? /i.exec(text.slice(s.start, s.end))!;
+    const span = trimSpan(text, { start: s.start + lead[0].length, end: s.end });
+    if (!taken(span, "feature", "done", "content") && clauseAt(s.start).mood !== "negated") add("feature", span);
+  });
+  each(`${thing} (?:that (?:can|will)|(?:should|must|needs to|has to|will)(?: be able to)?) ${doing}\\p{L}+[^,.;!?\\n]*`, (s) => {
+    const lead = /^.*?\b(?:can|will|should|must|needs to|has to)(?: be able to)? /i.exec(text.slice(s.start, s.end))!;
+    const span = trimSpan(text, { start: s.start + lead[0].length, end: s.end });
+    if (!taken(span) && clauseAt(s.start).mood !== "negated") add("feature", span);
+  });
 
   // Features named directly, and the ones ruled out
   const excluded = new Map<Clause, Span>();
@@ -313,6 +357,8 @@ export function extract(message: Message): Omit<Point, "id">[] {
     const from = s.start + /^something\s+/i.exec(text.slice(s.start, s.end))![0].length;
     if (!taken({ start: from, end: s.end })) add("style", { start: from, end: s.end }, { status: "unclear", reason: "vague" });
   });
+  // "The page should load quickly" is not about the deadline.
+  const aboutSpeed = (s: Span) => /\b(?:loads?|loading|runs?|responds?|works?|opens?|moves?)\s+(?:\p{L}+\s+)?$/iu.test(text.slice(Math.max(0, s.start - 30), s.start));
   for (const group of lex.VAGUE) {
     const spans: Span[] = [];
     each(group.pattern, (s) => {
@@ -324,6 +370,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
       // "I don't want anything fancy" must not be quoted as "fancy".
       const c = clauseAt(s.start);
       if (c.mood === "negated" && s.start >= c.negatedFrom) s.start = c.negatedFrom;
+      if (group.kind === "deadline" && aboutSpeed(s)) continue;
       if (found.some((f) => f.kind === group.kind && overlaps(f, s)) || taken(s, "content", "done")) continue;
       found.push({ kind: group.kind, status: "unclear", reason: "vague", ...s });
     }
@@ -337,26 +384,70 @@ export function extract(message: Message): Omit<Point, "id">[] {
     if (stop) end = s.start + thing.index + stop.index;
     const span = trimSpan(text, { start: s.start + thing.index, end });
     const c = clauseAt(span.start);
+    // "A polished, engaging brochure": the quote would stop at the adjective.
+    if (/^\s*,/.test(text.slice(span.end)) && !/ .* /.test(text.slice(span.start, span.end))) return;
     if (c.mood === "negated" || taken(span) || lex.NOT_A_THING.test(text.slice(span.start, span.end))) return;
     found.push({ kind: "feature", status: "unclear", reason: "mentioned", ...span });
   });
 
-  return toPoints(found, message);
+  // "The ideal freelancer has experience with Shopify" is not a project detail.
+  const kept = found.filter((f) => {
+    const x = sentenceAt(f.start);
+    return f.kind === "deliverable" || f.kind === "deadline" || !lex.ABOUT_HIRING.test(text.slice(x.start, x.end));
+  });
+  return joinVagueStyle(toPoints(kept, message));
+}
+
+/** Groups names for the same thing, so "website" and "site" are not two jobs. */
+function family(quote: string): string {
+  const t = quote.toLowerCase();
+  const print = /logo|brochure|posts?\b|creatives|poster|flyer|banner|designs|card|packaging|presentation|deck|video/.exec(t)?.[0];
+  if (print) return print;
+  if (/web|site|store|shop|landing|portal|marketplace|redesign/.test(t)) return "web";
+  return /\bapp(?:lication)?s?\b|platform|dashboard/.test(t) ? "app" : "tool";
+}
+
+/**
+ * The first thing the client asks for is the job. Things mentioned in later sentences
+ * count only when the client adds them: "we also need", "instagram posts too".
+ */
+function keepTheJob(found: Found[], text: string) {
+  const all = sentences(text);
+  const sentenceOf = (f: Found) => all.find((x) => f.start >= x.start && f.start < x.end);
+  const asked = (f: Found) => {
+    const x = sentenceOf(f);
+    return !!x && lex.ASKING.test(text.slice(x.start, f.start + 1));
+  };
+  const things = found.filter((f) => f.kind === "deliverable").sort((a, b) => a.start - b.start);
+  const job = things.find(asked);
+  if (!job) return;
+  for (const f of things) {
+    const x = sentenceOf(f);
+    const same = x === sentenceOf(job);
+    const extra = asked(f) && !!x && /\b(?:also|too|as well|plus|another|need|want)\b/i.test(text.slice(x.start, x.end));
+    const sameThing = family(text.slice(f.start, f.end)) === family(text.slice(job.start, job.end));
+    if (!same && !extra && !sameThing) found.splice(found.indexOf(f), 1);
+  }
 }
 
 /** "A website for our bakery … the site must be fast" is one deliverable, not two. */
 function keepMostSpecificDeliverables(found: Found[], text: string) {
-  const family = (f: Found) => {
-    const t = text.slice(f.start, f.end).toLowerCase();
-    return /logo|brochure|posts?\b|creatives|poster|flyer|banner/.exec(t)?.[0] ?? (/\bapps?\b/.test(t) && !/web/.test(t) ? "app" : "web");
-  };
   const best = new Map<string, Found>();
   for (const f of found.filter((f) => f.kind === "deliverable")) {
-    const current = best.get(family(f));
-    if (!current || f.end - f.start > current.end - current.start) best.set(family(f), f);
+    const current = best.get(family(text.slice(f.start, f.end)));
+    if (!current || f.end - f.start > current.end - current.start) best.set(family(text.slice(f.start, f.end)), f);
   }
   const keep = new Set(best.values());
   for (let i = found.length - 1; i >= 0; i--) if (found[i].kind === "deliverable" && !keep.has(found[i])) found.splice(i, 1);
+}
+
+/** Five vague words about style are one question for the client, not five. */
+function joinVagueStyle(points: Omit<Point, "id">[]): Omit<Point, "id">[] {
+  const isVague = (p: Omit<Point, "id">) => p.kind === "style" && p.status === "unclear" && p.reason === "vague";
+  const [first, ...rest] = points.filter(isVague);
+  if (!rest.length) return points;
+  const receipts = [first, ...rest].flatMap((p) => p.receipts).slice(0, 6);
+  return points.filter((p) => !rest.includes(p)).map((p) => (p === first ? { ...p, receipts } : p));
 }
 
 function toPoints(found: Found[], message: Message): Omit<Point, "id">[] {
@@ -372,7 +463,7 @@ function toPoints(found: Found[], message: Message): Omit<Point, "id">[] {
       ...(f.reason && { reason: f.reason }),
       ...(f.partial && { partial: true }),
     };
-    const key = `${f.kind}:${point.text.toLowerCase().replace(/^(?:the|our|a|an) /, "")}`;
+    const key = `${f.kind}:${point.text.toLowerCase().replace(/^(?:the|our|a|an|with|in|on|using|use) /, "")}`;
     if (seen.has(key)) continue;
     seen.add(key);
     // The rules face the same gate as everyone else.

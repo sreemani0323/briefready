@@ -78,7 +78,7 @@ export const FEATURES: string[] = [
   "(?:push |email |sms )?notifications?|(?:email|sms) alerts?",
   "(?:food |drinks? |our |the )?menu",
   "price list|pricing table",
-  "(?!(?:the|an?|and|with|any|no|full|easy) )[\\p{L}\\d]+ integration|razorpay|stripe|paypal|paytm",
+  "(?!(?:the|an?|and|with|any|no|full|easy) )(?!(?:completed|finished|this|your|smooth|seamless)\\b)[\\p{L}\\d]+ integration|razorpay|stripe|paypal|paytm",
   "analytics",
   "(?:order|delivery) tracking|track (?:their |an )?orders?",
   "events? calendar|calendar",
@@ -100,7 +100,16 @@ export const NEGATED_ONLY = "payments?|accounts?|video|music|ads|pop[- ]?ups?|ch
 export const DELIVERABLE_PREFIX =
   "(?:e-?commerce|online|business|company|portfolio|personal|wedding|restaurant|booking|corporate|one[- ]page|single[- ]page|web|mobile|android|ios|iphone|delivery|school|college|event|wordpress|shopify|static|marketing)";
 export const DELIVERABLE_NOUN =
-  "(?:web ?sites?|web[- ]?pages?|site|web ?app(?:lication)?s?|apps?|landing page|dashboard|portal|platform|logo|marketplace|brochure|poster|flyer|banner|(?:online|web|e-?commerce) ?(?:store|shop)|(?:instagram|facebook|linkedin|social media) (?:posts?|creatives|banners?))";
+  "(?:web ?sites?|web[- ]?pages?|site|web ?app(?:lication)?s?|apps?|landing page|dashboard|portal|platform|logo|marketplace|brochure|poster|flyer|banner|(?:online|web|e-?commerce|shopify|woocommerce) ?(?:store|shop)|(?:instagram|facebook|linkedin|social media) (?:posts?|creatives|banners?))";
+
+/** Things that count as the job only when the client asks for them: "need a plugin", not "we use a plugin". */
+export const ASKED_NOUN =
+  "(?:(?:\\d+ )?(?:\\p{L}+ )?designs(?: (?:per|a|each) (?:week|month))?|business cards?|packaging|presentation|pitch deck|invitations?|catalog(?:ue)?|infographics?|illustrations?|videos?|chat ?bot|bot|plug-?in|(?:browser |chrome )?extension|software(?: solution| tool| system)?|(?:mobile |desktop |android |ios )?application|automation|crm|(?:\\p{L}+ )?integration|(?:mcp |api )?server|game|(?:\\p{L}+ )?system|(?:\\p{L}+ )?tool|(?:\\p{L}+ )?(?:standee|labels?|stickers?|signage|mock-?ups?)(?: design)?|(?:[\\p{L}\\d-]+ )?design(?! (?:should|must|and|with|that|is|to)\\b)|(?:\\p{L}+ )?(?:profile|newsletter|report|e-?book|translation|content|copywriting|articles?|descriptions?))";
+export const ASKING = /\b(?:need|want|requires?|looking for|looking to|seeking|create|design|build|develop|make|redesign|migrate|revamp|rebuild)\b/i;
+
+/** Sentences about the person being hired. They say nothing about the project. */
+export const ABOUT_HIRING =
+  /\b(?:experience (?:with|in|of|leading|building)|years['’]? (?:of )?experience|expertise|track record|ideal (?:freelancer|candidate|skills)|in your (?:bid|proposal)|your (?:portfolio|experience)|previous work|past work)\b/i;
 
 export const PAGE_NAME =
   "(?:home ?page|home|about(?: us)?|contact(?: us)?|services?|menu|products?|gallery|portfolio|blog|faqs?|pricing|prices|team|testimonials|reviews|locations?|events?|schedule|speakers|agenda|sponsors|careers|shop|projects|bookings?)";

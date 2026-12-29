@@ -223,3 +223,22 @@ describe("everyday messages", () => {
     expect(quotes(review("Need a site with a gold membership page"), "confirmed", "style")).toEqual([]);
   });
 });
+
+describe("wording found in public job posts", () => {
+  const job = (text: string) => quotes(review(text), "confirmed", "deliverable");
+  it("finds the job itself", () => {
+    expect(job("I need a one-page website for my grocery store, inspired by the bright shopping experience of X.")).toEqual(["one-page website for my grocery store"]);
+    expect(job("I need a professional, eye-catching standee design for our stall.")).toEqual(["standee design for our stall"]);
+    expect(job("I need a mobile app for Android and iOS. It should feel the same across both platforms.")).toEqual(["mobile app for Android"]);
+    expect(job("I need software that reads bank statements.")).toEqual(["software"]);
+  });
+  it("does not take the shop for the job when only writing is asked for", () => {
+    expect(job("Please write product descriptions for my online store.")).not.toContain("online store");
+  });
+  it("does not read page speed as a deadline", () => {
+    expect(review("I need a landing page. It should load quickly.").points.filter((p) => p.kind === "deadline")).toEqual([]);
+  });
+  it("ignores what is said about the person being hired", () => {
+    expect(quotes(review("I need a logo. The ideal freelancer has experience with Shopify."), "confirmed", "constraint")).toEqual([]);
+  });
+});
