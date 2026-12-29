@@ -195,7 +195,7 @@ export function ReviewScreen({
                   <Row key={s.id} kind={s.kind} active={active === s.id}>
                     {receipt(s.id, s.receipt)}
                     <div className="actions">
-                      <button type="button" className="strong" onClick={() => accept(s.id)} aria-label={`Add ${s.receipt.quote}`}>
+                      <button type="button" className="strong" onClick={() => accept(s.id)} aria-label={`Add as ${s.reason ? "unclear" : "confirmed"}: ${s.receipt.quote}`}>
                         {s.reason ? "Add as unclear" : "Add as confirmed"}
                       </button>
                       <button
@@ -218,7 +218,7 @@ export function ReviewScreen({
                     <EditableText value={p.text} label={`${KIND_LABEL[p.kind]}, confirmed`} onSave={(t) => reword(p, t)} />
                     {quote(p)}
                     <div className="actions">
-                      <button type="button" onClick={() => change(edit.markUnclear(brief, p.id))} aria-label={`Mark ${p.text} as unclear`}>
+                      <button type="button" onClick={() => change(edit.markUnclear(brief, p.id))} aria-label={`Mark unclear: ${p.text}`}>
                         Mark unclear
                       </button>
                       {remove(p)}

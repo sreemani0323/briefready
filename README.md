@@ -2,6 +2,8 @@
 
 Paste a client's vague project request and get a clear, editable brief. BriefReady separates what the client **confirmed** from what is **unclear** or **missing**, and writes the questions to send back.
 
+**Try it: https://briefready-iota-two.vercel.app** (no sign-in needed)
+
 Built by Team Power Nova for the HackTheFuture Hackathon.
 
 ## The rule: "No receipt, no confirm"
@@ -18,7 +20,7 @@ A point can only be Confirmed when it is linked to the client's exact words, cal
 2. **Review** the points beside the original message, with each quote highlighted.
 3. **Ask**: copy up to five questions, most important first.
 4. **Answer**: add the client's reply and pick the words that settle a point.
-5. **Copy** the brief and checklist. Open fields say "To be confirmed".
+5. **Copy** the brief and checklist, or print them or save them as a PDF. Open fields say "To be confirmed".
 6. **Save**, if you want to, and get a private link. Later changes save by themselves.
 
 ## What the AI does, and does not do
@@ -72,7 +74,7 @@ npm install
 npm run dev
 ```
 
-AI suggestions and saving are optional and need keys. Copy `.env.example` to `.env.local` and fill it in. The database table is created on first use.
+AI suggestions and saving are optional and need keys. Copy `.env.example` to `.env.local` and fill it in. The database tables are created on first use.
 
 To try saving without a database account, run `node e2e/server.mjs`. It uses a temporary database.
 
@@ -100,7 +102,7 @@ Checks: `npm test`, `npm run test:browser` (needs Microsoft Edge), `npm run type
 ## Disclosures
 
 - **AI assistance:** Claude (Anthropic) was used to write code, tests and documentation in this repository. ChatGPT and Perplexity were used during planning.
-- **Libraries:** Next.js, React, TypeScript, node-postgres, @vercel/functions, ESLint, Vitest, PGlite (tests only).
+- **Libraries:** Next.js, React, TypeScript, node-postgres, @vercel/functions, ESLint, Vitest, Playwright and PGlite (tests only).
 - **Services:** Vercel, Neon and Groq, on their free plans.
 - **Fonts:** Barlow and Barlow Semi Condensed, from Google Fonts.
 - **Starter code:** the project was created with `create-next-app`.
