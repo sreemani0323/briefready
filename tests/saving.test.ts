@@ -7,6 +7,8 @@ import { readBriefFrom } from "@/engine/validate";
 import { BriefSync, forgetList, saveNew, savedHere } from "@/lib/sync";
 import { POST } from "@/app/api/briefs/route";
 import { DELETE, GET, PUT } from "@/app/api/briefs/[key]/route";
+import { POST as LINK } from "@/app/api/briefs/[key]/link/route";
+import * as ask from "@/app/api/ask/[key]/route";
 
 const TEXT = "We need a website for our bakery. Need it ASAP! We'll send the photos. Buyers reach us in one tap.";
 const sample = () => b.addHints(b.reviewRequest(TEXT, true), [{ kind: "feature", quote: "reach us in one tap", clear: true }]);
@@ -61,7 +63,9 @@ describe("saving", () => {
   };
   const call = (path: string, init: RequestInit = {}) => {
     const request = new Request(`http://x${path}`, init);
-    const key = path.split("/")[3];
+    const [, , area, key, part] = path.split("/");
+    if (area === "ask") return ask[init.method as "POST" ?? "GET"](request, { params: Promise.resolve({ key }) });
+    if (part === "link") return LINK(request, { params: Promise.resolve({ key }) });
     if (!key) return POST(request);
     const context = { params: Promise.resolve({ key }) };
     return { GET, PUT, DELETE }[init.method ?? "GET"]!(request, context);
@@ -71,6 +75,8 @@ describe("saving", () => {
     db = await PGlite.create();
     server = new PGLiteSocketServer({ db, port: 54329, host: "127.0.0.1", maxConnections: 5 });
     await server.start();
+    // The live database had this table before client links existed.
+    await db.exec("create table briefs (key text primary key, revision integer not null default 1, data json not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now())");
     vi.stubEnv("DATABASE_URL", "postgres://postgres:postgres@127.0.0.1:54329/postgres");
     vi.spyOn(console, "error").mockImplementation(() => {});
   }, 30_000);
@@ -153,6 +159,74 @@ describe("saving", () => {
     await other.push();
     expect(other.getState()).toEqual({ status: "missing", brief: null });
     expect(savedHere()).toEqual([]);
+  });
+  const linked = async (brief = sample()) => {
+    const key = (await saveNew(brief))!;
+    const sync = await opened(key);
+    expect(await sync.createLink()).toBe(true);
+    const clientKey = sync.getState().clientKey!;
+    const questions = async () => (await (await call(`/api/ask/${clientKey}`)).json()).questions as { id: string; text: string }[];
+    const answer = async (replies: Record<string, string>) => {
+      const list = (await questions()).filter((q) => q.id in replies);
+      return call(`/api/ask/${clientKey}`, { method: "POST", body: JSON.stringify({ answers: list.map((q) => ({ id: q.id, question: q.text, text: replies[q.id] })) }) });
+    };
+    return { key, sync, clientKey, questions, answer };
+  };
+  it("shows the client the title and questions, and nothing else", async () => {
+    const { key, clientKey, sync } = await linked(b.setNotes(sample(), "charge extra"));
+    const text = await (await call(`/api/ask/${clientKey}`)).text();
+    expect(Object.keys(JSON.parse(text))).toEqual(["title", "questions"]);
+    expect(text).not.toContain("charge extra");
+    expect(text).not.toContain(key);
+    expect(clientKey).not.toBe(key);
+    await sync.createLink();
+    expect(sync.getState().clientKey).toBe(clientKey);
+    // The client's key must not open the brief itself.
+    expect((await call(`/api/briefs/${clientKey}`)).status).toBe(404);
+  });
+  it("adds the client's answers to the open brief", async () => {
+    const { key, sync, answer, questions } = await linked();
+    expect((await answer({ "gap:page": "Home, Menu and Contact" })).status).toBe(200);
+    await sync.check();
+    const { brief, answered } = sync.getState();
+    expect(answered).toBe(1);
+    const page = brief!.points.find((p) => p.kind === "page")!;
+    expect(page).toMatchObject({ status: "confirmed", text: "Home, Menu and Contact" });
+    expect(brief!.messages.at(-1)).toMatchObject({ from: "reply", text: "Home, Menu and Contact", question: "Which pages do you need?" });
+    expect((await questions()).map((q) => q.id)).not.toContain("gap:page");
+    sync.change(b.setNotes(brief!, "still saves"));
+    await sync.push();
+    expect(sync.getState().status).toBe("saved");
+    expect((await opened(key)).getState().brief!.notes).toBe("still saves");
+  });
+  it("does not lose an answer when two versions clash", async () => {
+    const { sync, answer } = await linked();
+    sync.change(b.setNotes(sync.getState().brief!, "mine"));
+    await answer({ "gap:page": "Home and Menu" });
+    await sync.push();
+    expect(sync.getState().status).toBe("conflict");
+    await sync.keepMine();
+    await sync.check();
+    expect(sync.getState().brief).toMatchObject({ notes: "mine" });
+    expect(sync.getState().brief!.points.filter((p) => p.kind === "page").map((p) => p.text)).toEqual(["Home and Menu"]);
+  });
+  it("adds an answer once when two people open the brief together", async () => {
+    const { key, answer } = await linked();
+    await answer({ "gap:page": "Home" });
+    await Promise.all([opened(key), opened(key), opened(key)]);
+    expect((await opened(key)).getState().brief!.points.filter((p) => p.kind === "page")).toHaveLength(1);
+  });
+  it("refuses bad answers and outdated questions, and stops with the brief", async () => {
+    const { key, clientKey, sync, questions } = await linked();
+    const post = (body: unknown) => call(`/api/ask/${clientKey}`, { method: "POST", body: JSON.stringify(body) });
+    const [q] = await questions();
+    for (const bad of [{}, { answers: [] }, { answers: [null] }, { answers: [{ id: q.id, question: q.text, text: " " }] }, { answers: [{ id: q.id, question: q.text, text: "x".repeat(2001) }] }])
+      expect((await post(bad)).status).toBe(400);
+    expect((await post({ answers: [{ id: q.id, question: "Something else?", text: "yes" }] })).status).toBe(409);
+    expect((await call(`/api/ask/${key}`)).status).toBe(404);
+    await sync.remove();
+    expect((await call(`/api/ask/${clientKey}`)).status).toBe(404);
+    expect((await db.query("select 1 from client_answers where brief_key = $1", [key])).rows).toEqual([]);
   });
   it("refuses a forged save and a wrong key", async () => {
     const forged = sample();

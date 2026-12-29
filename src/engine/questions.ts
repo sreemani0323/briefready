@@ -6,6 +6,9 @@ export interface Question {
   id: string;
   text: string;
   mustAnswer: boolean;
+  kind: Kind;
+  /** The unclear point it settles, if there is one. */
+  pointId?: string;
 }
 
 export const MAX_QUESTIONS = 5;
@@ -58,13 +61,15 @@ export function questions(brief: Brief): Question[] {
     if (point) used.add(point.id);
     out.push({
       id: point?.id ?? `gap:${kind}`,
+      kind,
+      ...(point && { pointId: point.id }),
       text: point ? askAbout(point) : GAP_QUESTION[kind]!,
       mustAnswer: true,
     });
   }
   const order: Kind[] = ["deliverable", "deadline", "page", "feature", "constraint", "content", "style", "exclusion", "done"];
   const rest = unclear.filter((p) => !used.has(p.id)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  for (const point of rest) out.push({ id: point.id, text: askAbout(point), mustAnswer: false });
+  for (const point of rest) out.push({ id: point.id, kind: point.kind, pointId: point.id, text: askAbout(point), mustAnswer: false });
   return out
     .filter((q) => !brief.hiddenQuestions.includes(q.id))
     .map((q) => ({ ...q, text: brief.questionEdits[q.id] ?? q.text }));

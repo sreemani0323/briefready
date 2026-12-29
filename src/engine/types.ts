@@ -28,6 +28,8 @@ export interface Message {
   id: string;
   from: "request" | "reply";
   text: string;
+  /** The question the client was answering, when they used their own link. */
+  question?: string;
 }
 
 /** The exact place in a client message that a point comes from. */

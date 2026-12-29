@@ -60,7 +60,7 @@ function line(p: Point): string {
 
 export function readiness(brief: Brief): string {
   const n = openKinds(brief).length;
-  return n === 0 ? "Ready" : `${n} must-answer ${n === 1 ? "point" : "points"} open`;
+  return n === 0 ? "Ready to start" : `${n} ${n === 1 ? "answer" : "answers"} left`;
 }
 
 export function questionsText(brief: Brief): string {
@@ -70,9 +70,17 @@ export function questionsText(brief: Brief): string {
     .join("\n");
 }
 
+/** The message that sends the client to their link. */
+export function inviteText(brief: Brief, link: string): string {
+  const n = Math.min(questions(brief).length, MAX_QUESTIONS);
+  const about = brief.title === "Untitled brief" ? "your project" : `“${brief.title}”`;
+  return `Hi! Before I start on ${about}, I have ${n} quick ${n === 1 ? "question" : "questions"}. You can answer here, no sign-in needed: ${link}`;
+}
+export const whatsApp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
 export function briefText(brief: Brief): string {
   const missing = missingKinds(brief);
-  const out = [brief.title.toUpperCase(), `Status: ${readiness(brief)}`];
+  const out = [brief.title.toUpperCase(), `Status: ${readiness(brief)}${openKinds(brief).length ? " before work can start" : ""}`];
   for (const s of sections(brief)) {
     out.push("", s.label);
     if (s.dismissed && s.points.length === 0) out.push("- Not needed for this project");
@@ -84,6 +92,6 @@ export function briefText(brief: Brief): string {
   if (brief.notes.trim()) out.push("", "Our notes", brief.notes.trim());
   const ask = questionsText(brief);
   if (ask) out.push("", "Questions for the client", ask);
-  for (const m of brief.messages) out.push("", m.from === "request" ? "Original request" : "Client reply", m.text.trim());
+  for (const m of brief.messages) out.push("", m.from === "request" ? "Original request" : m.question ? `Client reply to “${m.question}”` : "Client reply", m.text.trim());
   return out.join("\n");
 }

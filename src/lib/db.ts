@@ -1,7 +1,9 @@
 import { attachDatabasePool } from "@vercel/functions";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
+import { addClientAnswer, type ClientAnswer } from "@/engine/answers";
 import type { Brief } from "@/engine/types";
+import { MAX_MESSAGES } from "@/engine/validate";
 
 /**
  * Saved briefs, in PostgreSQL (Neon in production).
@@ -38,6 +40,25 @@ async function connect(): Promise<Pool> {
          )`,
       );
     }
+    // Client links came later, so a database made before them gets the tables now.
+    const links = await pool.query("select to_regclass('client_answers') as name");
+    if (!links.rows[0].name) {
+      await pool.query(
+        `create table if not exists client_links (
+           brief_key text primary key references briefs(key) on delete cascade,
+           key text not null unique
+         )`,
+      );
+      await pool.query(
+        `create table if not exists client_answers (
+           seq bigserial primary key,
+           brief_key text not null references briefs(key) on delete cascade,
+           data json not null,
+           created_at timestamptz not null default now()
+         )`,
+      );
+      await pool.query("create index if not exists client_answers_brief on client_answers (brief_key)");
+    }
     return pool;
   } catch (error) {
     await pool.end().catch(() => {});
@@ -60,9 +81,46 @@ export async function createBrief(brief: Brief): Promise<{ key: string; revision
   return { key, revision: 1 };
 }
 
-export async function readBrief(key: string): Promise<Stored | null> {
-  const { rows } = await (await database()).query("select data, revision from briefs where key = $1", [key]);
-  return rows[0] ? { brief: rows[0].data, revision: rows[0].revision } : null;
+/** Reads a brief and first adds any client answers it does not have yet. */
+export async function readBrief(key: string): Promise<(Stored & { clientKey: string | null }) | null> {
+  const db = await database();
+  for (let attempt = 0; ; attempt++) {
+    const { rows } = await db.query(
+      `select b.data, b.revision, l.key as client_key,
+         (select json_agg(a.data order by a.seq) from client_answers a where a.brief_key = b.key) as answers
+       from briefs b left join client_links l on l.brief_key = b.key where b.key = $1`,
+      [key],
+    );
+    if (!rows[0]) return null;
+    const { data, revision, client_key: clientKey, answers } = rows[0] as { data: Brief; revision: number; client_key: string | null; answers: ClientAnswer[] | null };
+    const known = new Set(data.messages.map((m) => m.id));
+    const fresh = (answers ?? []).filter((a) => !known.has(a.id)).slice(0, Math.max(0, MAX_MESSAGES - known.size));
+    if (!fresh.length) return { brief: data, revision, clientKey };
+    const brief = fresh.reduce(addClientAnswer, data);
+    const saved = await writeBrief(key, brief, revision);
+    if (typeof saved === "number") return { brief, revision: saved, clientKey };
+    // Someone else saved in between. The answers are safe in their own table, so read again.
+    if (attempt === 4) throw new Error("The brief kept changing");
+  }
+}
+
+/** The client's own link. A brief has one, and it always asks what is still open. */
+export async function clientLink(key: string): Promise<string | null> {
+  const db = await database();
+  await db.query("insert into client_links (brief_key, key) select key, $2 from briefs where key = $1 on conflict (brief_key) do nothing", [key, newKey()]);
+  const { rows } = await db.query("select key from client_links where brief_key = $1", [key]);
+  return rows[0]?.key ?? null;
+}
+
+export async function briefKeyFor(clientKey: string): Promise<string | null> {
+  const { rows } = await (await database()).query("select brief_key from client_links where key = $1", [clientKey]);
+  return rows[0]?.brief_key ?? null;
+}
+
+/** Stores answers by themselves first, so an edit made at the same moment cannot lose them. */
+export async function addAnswers(key: string, answers: ClientAnswer[]): Promise<void> {
+  const values = answers.map((_, i) => `($1, $${i + 2})`).join(", ");
+  await (await database()).query(`insert into client_answers (brief_key, data) values ${values}`, [key, ...answers.map((a) => JSON.stringify(a))]);
 }
 
 /** Saves only over the revision the user was looking at, so two people cannot silently overwrite each other. */

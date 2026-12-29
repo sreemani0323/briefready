@@ -6,7 +6,9 @@ import { BriefSync, type SyncState } from "@/lib/sync";
 import { clearDraft } from "@/lib/store";
 import { CopyButton } from "./CopyButton";
 import { ReviewScreen } from "./ReviewScreen";
+import { ShareBox } from "./ShareBox";
 
+const CHECK_MS = 15_000;
 const LOADING: SyncState = { brief: null, status: "loading" };
 
 export function SavedBrief() {
@@ -17,7 +19,7 @@ export function SavedBrief() {
 function Opened({ briefKey }: { briefKey: string }) {
   const router = useRouter();
   const [sync] = useState(() => new BriefSync(briefKey));
-  const { brief, status } = useSyncExternalStore(sync.subscribe, sync.getState, () => LOADING);
+  const { brief, status, clientKey, answered } = useSyncExternalStore(sync.subscribe, sync.getState, () => LOADING);
   const [deleting, setDeleting] = useState<"no" | "asking" | "failed">("no");
 
   useEffect(() => {
@@ -32,6 +34,20 @@ function Opened({ briefKey }: { briefKey: string }) {
       leaving();
     };
   }, [sync]);
+
+  // Client answers can arrive while the brief is open.
+  useEffect(() => {
+    if (!clientKey) return;
+    const look = () => {
+      if (document.visibilityState === "visible") sync.check();
+    };
+    const timer = setInterval(look, CHECK_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [sync, clientKey]);
 
   // A brief that was just saved is no longer an unsaved draft.
   const id = brief?.id;
@@ -63,8 +79,20 @@ function Opened({ briefKey }: { briefKey: string }) {
       onChange={sync.change}
       onUpdate={sync.update}
       onNew={() => router.push("/")}
+      share={<ShareBox brief={brief} link={clientKey && `${window.location.origin}/a/${clientKey}`} onCreate={sync.createLink} />}
       saving={
         <>
+          {answered && (
+            <p className="arrived" role="status">
+              <strong>
+                {answered === 1 ? "Your client answered 1 question." : `Your client answered ${answered} questions.`}
+              </strong>{" "}
+              The brief is updated with their words.{" "}
+              <button type="button" onClick={sync.seen}>
+                Close
+              </button>
+            </p>
+          )}
           <p role="status">
             {status === "conflict" ? (
               <strong>Someone changed this brief in another window.</strong>
@@ -75,7 +103,7 @@ function Opened({ briefKey }: { briefKey: string }) {
             ) : (
               "Saving…"
             )}{" "}
-            {status === "conflict" ? "Which version should stay?" : status !== "offline" && "Anyone with the link can read and change this brief."}
+            {status === "conflict" ? "Which version should stay?" : status !== "offline" && "Anyone with the team link can read and change this brief. Clients get their own link, under Questions."}
           </p>
           <div className="actions">
             {status === "conflict" ? (
@@ -94,7 +122,7 @@ function Opened({ briefKey }: { briefKey: string }) {
                     Try again
                   </button>
                 )}
-                <CopyButton text={`${window.location.origin}/b/${briefKey}`} label="Copy link" className="strong" />
+                <CopyButton text={`${window.location.origin}/b/${briefKey}`} label="Copy team link" className="strong" />
                 {deleting === "no" ? (
                   <button type="button" onClick={() => setDeleting("asking")}>
                     Delete brief

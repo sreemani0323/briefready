@@ -8,6 +8,10 @@ export type SyncStatus = "loading" | "saved" | "saving" | "offline" | "conflict"
 export interface SyncState {
   brief: Brief | null;
   status: SyncStatus;
+  /** The key of the client's link, once there is one. */
+  clientKey?: string;
+  /** How many client answers arrived since the user last looked. */
+  answered?: number;
 }
 interface Copy {
   brief: Brief;
@@ -64,6 +68,16 @@ export async function saveNew(brief: Brief): Promise<string | null> {
   }
 }
 
+/** Makes the client's link for a saved brief, or returns the one it has. */
+export async function makeClientLink(key: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${path(key)}/link`, { method: "POST" });
+    return response.ok ? (await response.json()).clientKey : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The saved briefs opened in this browser, newest first. */
 export function savedHere(): { key: string; brief: Brief }[] {
   return (listed ??= readList());
@@ -104,6 +118,21 @@ export class BriefSync {
     return () => this.listeners.delete(listener);
   };
 
+  /** Makes the client's link, after sending any change so the client sees the latest questions. */
+  createLink = async (): Promise<boolean> => {
+    await this.push();
+    if (this.dirty) return false;
+    const clientKey = await makeClientLink(this.key);
+    if (clientKey) this.set({ clientKey });
+    return !!clientKey;
+  };
+  seen = () => this.set({ answered: undefined });
+  /** Looks for new client answers. Quiet when there is nothing to do. */
+  check = async () => {
+    if (this.state.status !== "saved" || !this.state.clientKey) return;
+    await this.fetchLatest();
+  };
+
   private set(change: Partial<SyncState>) {
     this.state = { ...this.state, ...change };
     this.listeners.forEach((l) => l());
@@ -136,10 +165,15 @@ export class BriefSync {
       const response = await fetch(path(this.key), { cache: "no-store" });
       if (response.status === 404) return this.forget();
       if (!response.ok) throw new Error();
-      const latest: { brief: Brief; revision: number } = await response.json();
+      const latest: { brief: Brief; revision: number; clientKey: string | null } = await response.json();
+      if (latest.clientKey && latest.clientKey !== this.state.clientKey) this.set({ clientKey: latest.clientKey });
       if (!this.dirty) {
+        // An older answer than the one already shown must not undo it.
+        if (this.state.status === "saved" && latest.revision <= this.revision) return;
         this.revision = latest.revision;
-        this.set({ brief: latest.brief, status: "saved" });
+        const had = new Set(this.state.brief?.messages.map((m) => m.id));
+        const fresh = this.state.brief ? latest.brief.messages.filter((m) => m.question && !had.has(m.id)).length : 0;
+        this.set({ brief: latest.brief, status: "saved", ...(fresh && { answered: (this.state.answered ?? 0) + fresh }) });
         this.keep();
       } else if (latest.revision === this.revision) await this.push();
       else this.set({ status: "conflict" });

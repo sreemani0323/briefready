@@ -2,11 +2,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveBrief, updateBrief, useBrief } from "@/lib/store";
-import { saveNew } from "@/lib/sync";
+import { makeClientLink, saveNew } from "@/lib/sync";
+import { questionsText, whatsApp } from "@/engine/format";
 import { reviewRequest } from "@/engine/brief";
 import type { Brief } from "@/engine/types";
 import { PasteScreen } from "./PasteScreen";
 import { ReviewScreen } from "./ReviewScreen";
+import { ShareBox } from "./ShareBox";
 
 /** What this deployment has keys for. Without them the rules-only, browser-only version still works. */
 export interface Services {
@@ -37,6 +39,35 @@ export function Workspace({ ai, saving }: Services) {
       onNew={() => saveBrief(null)}
       confirmNew
       saving={saving && <SaveOffer brief={brief} />}
+      share={
+        saving ? (
+          <LinkOffer brief={brief} />
+        ) : (
+          <p className="actions">
+            <a className="button" href={whatsApp(questionsText(brief))} target="_blank" rel="noreferrer">
+              Send on WhatsApp
+            </a>
+          </p>
+        )
+      }
+    />
+  );
+}
+
+/** The client's link needs a saved brief, so this saves it first. */
+function LinkOffer({ brief }: { brief: Brief }) {
+  const router = useRouter();
+  return (
+    <ShareBox
+      brief={brief}
+      note="This also saves the brief under its own private link."
+      onCreate={async () => {
+        const key = await saveNew(brief);
+        if (!key) return false;
+        await makeClientLink(key); // If this fails, the saved brief offers it again.
+        router.push(`/b/${key}#ask-title`);
+        return true;
+      }}
     />
   );
 }

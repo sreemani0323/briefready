@@ -105,12 +105,14 @@ export interface Answer {
   reply: string;
   /** The part of the reply that settles this decision. Defaults to all of it. */
   quote?: string;
+  /** The message the reply is already stored in, if any. */
+  messageId?: string;
 }
 
 /** Records a client's answer. The quote must really be in the reply, and a vague answer stays unclear. */
 export function recordAnswer(brief: Brief, answer: Answer): { brief: Brief; problem: "not-in-reply" | null; stillUnclear: boolean } {
   const reply = answer.reply.trim();
-  const known = brief.messages.find((m) => m.from === "reply" && m.text === reply);
+  const known = brief.messages.find((m) => (answer.messageId ? m.id === answer.messageId : m.from === "reply" && m.text === reply));
   const message: Message = known ?? { id: newId(), from: "reply", text: reply };
   const receipt = findReceipt(message, answer.quote?.trim() || reply);
   if (!receipt) return { brief, problem: "not-in-reply", stillUnclear: false };

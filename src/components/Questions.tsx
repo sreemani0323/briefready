@@ -5,7 +5,7 @@ import { MAX_QUESTIONS, questions } from "@/engine/questions";
 import { CopyButton } from "./CopyButton";
 import { EditableText } from "./EditableText";
 
-export function Questions({ brief, onChange }: { brief: Brief; onChange: (b: Brief) => void }) {
+export function Questions({ brief, onChange, share }: { brief: Brief; onChange: (b: Brief) => void; /** Ways to send the questions. */ share?: React.ReactNode }) {
   const all = questions(brief);
   const ask = all.slice(0, MAX_QUESTIONS);
   const later = all.length - ask.length;
@@ -13,13 +13,13 @@ export function Questions({ brief, onChange }: { brief: Brief; onChange: (b: Bri
     <section className="ask" aria-labelledby="ask-title">
       <div className="section-head">
         <h1 id="ask-title">Questions for the client</h1>
-        {ask.length > 0 && <CopyButton text={questionsText(brief)} label="Copy questions" className="primary" />}
+        {ask.length > 0 && <CopyButton text={questionsText(brief)} label="Copy questions" className="strong" />}
       </div>
       {ask.length === 0 ? (
         <p>Nothing left to ask.</p>
       ) : (
         <>
-          <p className="quiet">Most important first. Edit any question, then paste them into your chat or email.</p>
+          <p className="quiet">Most important first. Edit any question before you send them.</p>
           <ol>
             {ask.map((q) => (
               <li key={q.id}>
@@ -31,6 +31,7 @@ export function Questions({ brief, onChange }: { brief: Brief; onChange: (b: Bri
             ))}
           </ol>
           {later > 0 && <p className="quiet">{later === 1 ? "1 less urgent question" : `${later} less urgent questions`} will appear once these are answered.</p>}
+          {share}
         </>
       )}
     </section>

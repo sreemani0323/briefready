@@ -10,6 +10,7 @@ import { isGenuine, whyNotConfirmed } from "./receipts";
 const STATUSES: Status[] = ["confirmed", "unclear", "added"];
 const REASONS: Reason[] = ["vague", "hedged", "relative", "mentioned", "ambiguous"];
 export const MAX_TEXT = 10_000;
+export const MAX_MESSAGES = 200;
 
 class Invalid extends Error {}
 type Fields = Record<string, unknown>;
@@ -42,7 +43,12 @@ const reasonOf = (v: unknown) => (v === undefined ? {} : { reason: oneOf(v, REAS
 
 const message = (v: unknown): Message => {
   const m = fields(v);
-  return { id: id(m.id), from: oneOf(m.from, ["request", "reply"] as const), text: text(m.text) };
+  return {
+    id: id(m.id),
+    from: oneOf(m.from, ["request", "reply"] as const),
+    text: text(m.text),
+    ...(m.question !== undefined && { question: text(m.question) }),
+  };
 };
 const receipt = (v: unknown): Receipt => {
   const r = fields(v);
@@ -76,7 +82,7 @@ export function readBriefFrom(v: unknown): Brief | null {
     const brief: Brief = {
       id: id(b.id),
       title: text(b.title),
-      messages: list(b.messages, 60, message),
+      messages: list(b.messages, MAX_MESSAGES, message),
       points: list(b.points, 300, point),
       dismissed: list(b.dismissed, KINDS.length, (k): Kind => oneOf(k, KINDS)),
       questionEdits: Object.fromEntries(edits),

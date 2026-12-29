@@ -8,6 +8,7 @@ export function Messages({ brief, active, onPick }: { brief: Brief; active: stri
       {brief.messages.map((m) => (
         <article key={m.id}>
           <h2>{m.from === "request" ? "Original request" : "Client reply"}</h2>
+          {m.question && <p className="quiet">{m.question}</p>}
           <p className="message">{highlight(m, brief, active, onPick)}</p>
         </article>
       ))}

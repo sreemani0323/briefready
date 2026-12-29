@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Brief, Kind, Point, Receipt } from "@/engine/types";
 import * as edit from "@/engine/brief";
-import { GAP_LABEL, KIND_LABEL, isReady, missingKinds, openKinds } from "@/engine/gaps";
+import { GAP_LABEL, KIND_LABEL, isReady, missingKinds, openKinds, requiredKinds } from "@/engine/gaps";
 import { briefText, readiness } from "@/engine/format";
 import { isOnlyVague, type Refusal } from "@/engine/receipts";
 import { BriefDocument } from "./BriefDocument";
@@ -27,6 +27,7 @@ export function ReviewScreen({
   onNew,
   confirmNew = false,
   saving,
+  share,
 }: {
   brief: Brief;
   onChange: (b: Brief) => void;
@@ -36,6 +37,8 @@ export function ReviewScreen({
   confirmNew?: boolean;
   /** Where the brief is kept, and what can be done about it. */
   saving?: React.ReactNode;
+  /** Ways to send the questions to the client. */
+  share?: React.ReactNode;
 }) {
   useSuggestions(brief, onUpdate);
   const [active, setActive] = useState<string | null>(null);
@@ -56,6 +59,7 @@ export function ReviewScreen({
   const missing = missingKinds(brief);
   const mustAnswer = openKinds(brief);
   const ready = isReady(brief);
+  const needed = requiredKinds(brief).length;
 
   function change(next: Brief, message?: string, undoable = false) {
     onChange(next);
@@ -144,6 +148,10 @@ export function ReviewScreen({
             )}
             <CopyButton text={briefText(brief)} label="Copy brief" className="on-dark" />
           </div>
+        </div>
+        {/* The words beside it say the same, so screen readers skip this. */}
+        <div className={`progress ${ready ? "is-ready" : ""}`} aria-hidden="true">
+          <span style={{ width: `${needed ? (100 * (needed - mustAnswer.length)) / needed : 100}%` }} />
         </div>
       </header>
 
@@ -286,7 +294,7 @@ export function ReviewScreen({
             )}
           </section>
 
-          <Questions brief={brief} onChange={(b) => change(b)} />
+          <Questions brief={brief} onChange={(b) => change(b)} share={share} />
         </div>
 
         <BriefDocument brief={brief} onChange={(b) => change(b)} onReword={reword} onAnswer={openAnswer} />

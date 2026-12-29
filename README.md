@@ -30,6 +30,14 @@ The built-in rules review the message first. If the user leaves "Also check with
 - Suggestions stay outside the brief until the user accepts them.
 - If the model is off, slow or wrong, the rules-only review is already complete.
 
+## The client's link
+
+"Create client link" makes a page where the client answers the open questions without signing in.
+
+- Each answer passes the same receipt check as the first message. "Soon" stays unclear, and the same link asks again.
+- "Yes" confirms only what the client had already said. "Not sure" and "you decide" confirm nothing.
+- Answers are stored on their own first, then added to the brief, so an edit at the same moment cannot lose them.
+
 ## Code map
 
 | Path | Purpose |
@@ -42,6 +50,7 @@ The built-in rules review the message first. If the user leaves "Also check with
 | `src/engine/validate.ts` | Checks a brief again on the server before it is saved |
 | `src/engine/gaps.ts` | The fixed checklist that decides what is missing |
 | `src/engine/questions.ts` | Questions and their order |
+| `src/engine/answers.ts` | Reads the answers a client sends from their own link |
 | `src/engine/brief.ts` | Every change a user can make |
 | `src/engine/format.ts` | The brief, checklist and copied text |
 | `src/lib/model.ts` | The only code that calls the AI model |
@@ -71,7 +80,8 @@ Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 - A brief stays in the browser unless the user chooses to save it.
 - Text goes to Groq only when "Also check with AI" is ticked. The screen says so before anything is sent.
 - A saved brief has a link that cannot be guessed. **Anyone with the link can read and change the brief**, because there are no accounts.
-- "Delete brief" removes it from the database.
+- The client's link is a different one. It shows the title and the open questions, and it can only add answers.
+- "Delete brief" removes the brief, the client's link and their answers from the database.
 - Client text is never written to our logs.
 
 ## Known limits
