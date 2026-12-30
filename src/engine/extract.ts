@@ -126,7 +126,7 @@ export function extract(message: Message): Omit<Point, "id">[] {
   );
 
   // Who supplies the content
-  const supplier = "(?:we|i|you|they|(?:my|our) \\p{L}+|the client)";
+  const supplier = "(?:we|i|you|they|(?:my|our) \\p{L}+(?: \\p{L}+)?|the client)";
   const supply = "(?:send|provide|share|give|supply|write|handle|upload|email|prepare|take care of)";
   each(`${supplier}(?:['’]ll|['’]d| will| can| shall| would| should| could)?(?: also| then)? ${supply}\\b[^,.;!?\\n]*`, (s) => {
     const quote = text.slice(s.start, s.end);
@@ -259,7 +259,19 @@ export function extract(message: Message): Omit<Point, "id">[] {
   each(`${thing} (?:that (?:can|will)|(?:should|must|needs to|has to|will)(?: be able to)?) ${doing}\\p{L}+[^,.;!?\\n]*`, (s) => {
     const lead = /^.*?\b(?:can|will|should|must|needs to|has to)(?: be able to)? /i.exec(text.slice(s.start, s.end))!;
     const span = trimSpan(text, { start: s.start + lead[0].length, end: s.end });
-    if (!taken(span) && clauseAt(s.start).mood !== "negated") add("feature", span);
+    const clause = clauseAt(s.start);
+    if (taken(span) || clause.mood === "negated") return;
+    add("feature", span);
+    // "It should show daily revenue, top products and low stock": keep the whole list.
+    const rest = text.slice(clause.end, sentenceAt(s.start).end);
+    const list = /^(?:,(?: and)? (?:(?!and )[\p{L}\d-]+ ?){1,4})*,? ?and (?:[\p{L}\d-]+ ?){1,4}$/iu.exec(rest);
+    if (!list || clause.mood !== "plain" || lex.FRESH_START.test(rest)) return;
+    for (const next of all.filter((c) => c.start >= clause.end && c.end <= clause.end + rest.length)) {
+      const item = trimSpan(text, next);
+      const and = /^and\s+/i.exec(text.slice(item.start, item.end));
+      if (and) item.start += and[0].length;
+      if (next.mood === "plain" && !taken(item)) add("feature", item);
+    }
   });
 
   // Features named directly, and the ones ruled out
@@ -279,6 +291,12 @@ export function extract(message: Message): Omit<Point, "id">[] {
     if (clause.mood !== "negated" || s.start < clause.negatedFrom || lacks(clause) || taken(s, "feature")) return;
     const from = excluded.get(clause);
     excluded.set(clause, { start: from?.start ?? Math.min(clause.negatedFrom, s.start), end: Math.max(from?.end ?? 0, s.end) });
+  });
+  // "We don't need multi-language support": ruled out by name, whatever it is.
+  each("(?:do not|don['’]?t) (?:need|want) (?!(?:it|this|that|these|those|to|the|you|us|people|any(?:thing|one|body)|something|much|too|more)\\b)(?:[\\p{L}\\d-]+ ?){1,4}", (s) => {
+    const clause = clauseAt(s.start);
+    if (clause.mood !== "negated" || excluded.has(clause) || taken(s) || text.slice(s.end, clause.end).trim()) return;
+    excluded.set(clause, s);
   });
   for (const [clause, span] of excluded) {
     const tail = /^(?:\s+\p{L}+){0,2}?\s+(?:for now|yet|at this stage|at the moment|right now|in this version|is not needed|are not needed|not needed|not required|needed|required|necessary|isn['’]?t needed|aren['’]?t needed)\b/iu.exec(

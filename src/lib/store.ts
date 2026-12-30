@@ -41,12 +41,23 @@ export function updateBrief(change: (b: Brief) => Brief) {
   if (brief) saveBrief(change(brief));
 }
 
+/** Another tab changed the open brief. Follow it, so an old tab cannot write over newer work. */
+function follow(e: StorageEvent) {
+  if (e.key !== KEY && e.key !== null) return;
+  current = undefined;
+  listeners.forEach((l) => l());
+}
+
 /** undefined while the page is loading, null when no brief is open. */
 export function useBrief(): Brief | null | undefined {
   return useSyncExternalStore(
     (l) => {
+      if (!listeners.size) window.addEventListener("storage", follow);
       listeners.add(l);
-      return () => listeners.delete(l);
+      return () => {
+        listeners.delete(l);
+        if (!listeners.size) window.removeEventListener("storage", follow);
+      };
     },
     read,
     () => undefined,

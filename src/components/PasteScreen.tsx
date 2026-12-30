@@ -4,23 +4,33 @@ import { MAX_REQUEST_LENGTH } from "@/engine/brief";
 import { readiness } from "@/engine/format";
 import { EXAMPLES } from "@/lib/examples";
 import { savedHere, watchSaved } from "@/lib/sync";
+import { keepTyped, readTyped } from "@/lib/unsent";
 import Link from "next/link";
 import { Brand } from "./Brand";
 import { Preview } from "./Preview";
 
 export function PasteScreen({ ai, saving, onReview }: { ai: boolean; saving: boolean; onReview: (text: string, useAi: boolean) => void }) {
-  const [text, setText] = useState("");
+  // This screen is only drawn in the browser, so storage can be read at once.
+  const [text, setTyped] = useState(() => readTyped("request", ""));
   const [useAi, setUseAi] = useState(ai);
   const [problem, setProblem] = useState("");
   const saved = useSyncExternalStore(watchSaved, savedHere, savedHere);
   const box = useRef<HTMLTextAreaElement>(null);
+
+  function setText(next: string) {
+    setTyped(next);
+    keepTyped("request", next);
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) setProblem("Paste a message first.");
     else if (text.length > MAX_REQUEST_LENGTH)
       setProblem(`This message is too long. Keep it under ${MAX_REQUEST_LENGTH.toLocaleString("en")} characters.`);
-    else return onReview(text, useAi);
+    else {
+      keepTyped("request", null);
+      return onReview(text, useAi);
+    }
     box.current?.focus();
   }
 

@@ -5,6 +5,9 @@ const REQUEST = "Hi, need a website for my bakery ASAP. People should see the me
 test("a pasted request becomes a brief that can be copied", async ({ page }) => {
   await page.goto("/");
   await page.locator("#request").fill(REQUEST);
+  // Words that were typed but not reviewed yet survive a refresh too.
+  await page.reload();
+  await expect(page.locator("#request")).toHaveValue(REQUEST);
   await page.getByRole("button", { name: "Review request" }).click();
   await expect(page.locator(".group.confirmed")).toContainText("“website for my bakery”");
   await expect(page.locator(".group.unclear")).toContainText("ASAP");
@@ -27,6 +30,15 @@ test("a pasted request becomes a brief that can be copied", async ({ page }) => 
   // A refresh must not lose the work.
   await page.reload();
   await expect(page.locator(".group.confirmed")).toContainText("website for my bakery");
+  // A second tab shows the same draft, and both follow each other's changes.
+  const second = await page.context().newPage();
+  await second.goto("/");
+  await second.locator(".notes textarea").fill("Called the client");
+  await expect(page.locator(".notes textarea")).toHaveValue("Called the client");
+  await page.getByRole("button", { name: "New request" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.locator("#request")).toHaveValue("");
+  await expect(second.locator("#request")).toBeVisible();
 });
 
 test("the client answers on a phone and the open brief becomes ready", async ({ page, browser }) => {
@@ -43,6 +55,9 @@ test("the client answers on a phone and the open brief becomes ready", async ({ 
   await phone.goto(link);
   await phone.getByLabel(/What date do you need/).fill("soon");
   await phone.getByLabel(/Which pages/).fill("Home, Menu and Contact");
+  // The client closes the page half-way and comes back.
+  await phone.reload();
+  await expect(phone.getByLabel(/Which pages/)).toHaveValue("Home, Menu and Contact");
   await phone.getByLabel(/Who will provide/).fill("I will send the text and photos by 5 January");
   await phone.getByLabel(/call this finished/).fill("People can see the menu on their phone");
   await phone.getByLabel(/online booking/).fill("No thanks");

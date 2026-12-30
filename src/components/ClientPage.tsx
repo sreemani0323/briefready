@@ -1,7 +1,7 @@
 "use client";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-
+import { keepTyped, readTyped } from "@/lib/unsent";
 import { Brand } from "./Brand";
 
 interface Ask {
@@ -26,15 +26,22 @@ export function ClientPage() {
       if (response.status === 404) return setState("missing");
       if (!response.ok) throw new Error();
       setAsk(await response.json());
+      setAnswers(readTyped<Record<string, string>>(key, {}));
       setState("open");
     } catch {
       setState("failed");
     }
-  }, [url]);
+  }, [url, key]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the state changes only after the request
     void load();
   }, [load]);
+
+  function write(id: string, text: string) {
+    const next = { ...answers, [id]: text };
+    setAnswers(next);
+    keepTyped(key, next);
+  }
 
   async function send() {
     const written = ask!.questions.filter((q) => answers[q.id]?.trim());
@@ -55,6 +62,7 @@ export function ClientPage() {
       if (!response.ok) throw new Error();
       setAsk(await response.json());
       setAnswers({});
+      keepTyped(key, null);
       setSent(true);
       setState("open");
       window.scrollTo(0, 0);
@@ -101,7 +109,7 @@ export function ClientPage() {
           {ask.questions.map((q) => (
             <label key={q.id}>
               {q.text}
-              <textarea rows={2} maxLength={2000} value={answers[q.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />
+              <textarea rows={2} maxLength={2000} value={answers[q.id] ?? ""} onChange={(e) => write(q.id, e.target.value)} />
             </label>
           ))}
           {problem && (

@@ -246,3 +246,26 @@ describe("wording found in public job posts", () => {
     expect(quotes(review("I need a logo. The ideal freelancer has experience with Shopify."), "confirmed", "constraint")).toEqual([]);
   });
 });
+
+describe("messages a new visitor is likely to paste", () => {
+  it("keeps every item of a list the client asked for", () => {
+    const brief = review("I need a dashboard to track sales. It should show daily revenue, top products and low stock.");
+    expect(quotes(brief, "confirmed", "feature")).toEqual(["show daily revenue", "top products and low stock"]);
+  });
+  it("does not turn a polite ending or a new sentence into a feature", () => {
+    expect(quotes(review("I need an app. It should send alerts, thanks."), "confirmed", "feature")).toEqual(["send alerts"]);
+    expect(quotes(review("I need an app. It should send alerts, we will add photos and text later."), "confirmed", "feature")).toEqual(["send alerts"]);
+  });
+  it("keeps what the client ruled out, whatever it is called", () => {
+    const brief = review("Our website needs a redesign. We don't need multi-language support.");
+    expect(quotes(brief, "confirmed", "exclusion")).toEqual(["don't need multi-language support"]);
+    for (const text of ["I don't want it to look old.", "We don't need anything fancy.", "I don't want to wait."])
+      expect(quotes(review("Need a website. " + text), "confirmed", "exclusion")).toEqual([]);
+  });
+  it("reads a named colleague as the one who sends the content", () =>
+    expect(quotes(review("Need a website. My colleague Priya will send the content next week."), "confirmed", "content")).toEqual(["My colleague Priya will send the content next week"]));
+  it("names the kind of management system", () => {
+    expect(quotes(review("Create a school management system with parent login."), "confirmed", "deliverable")).toEqual(["school management system"]);
+    expect(quotes(review("Need a management system for my shop."), "confirmed", "deliverable")).toEqual(["management system for my shop"]);
+  });
+});
